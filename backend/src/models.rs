@@ -1,10 +1,20 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct User {
+    pub id: String,
+    pub email: String,
+    pub name: String,
+    pub avatar_url: Option<String>,
+    pub provider: String, // "google" | "apple" | "demo"
+    pub provider_id: Option<String>,
+    pub created_at: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Conversation {
     pub id: String,
+    pub user_id: Option<String>,
     pub title: String,
     pub model: String,
     pub created_at: String,
@@ -24,6 +34,7 @@ pub struct Message {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Memory {
     pub id: String,
+    pub user_id: Option<String>,
     pub content: String,
     pub category: String, // "preference", "fact", "instruction"
     pub created_at: String,
@@ -32,6 +43,7 @@ pub struct Memory {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Project {
     pub id: String,
+    pub user_id: Option<String>,
     pub name: String,
     pub description: String,
     pub tech_stack: String,
@@ -89,14 +101,6 @@ pub struct CreateProjectRequest {
     pub state: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct UpdateProjectRequest {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub tech_stack: Option<String>,
-    pub state: Option<String>,
-}
-
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ModelInfo {
     pub id: String,
@@ -119,11 +123,28 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            user_name: "Usuário".to_string(),
+            user_name: "Kaique Aurélio".to_string(),
             default_model: "meta/llama-3.1-70b-instruct".to_string(),
             temperature: 0.7,
             custom_instructions: String::new(),
             theme: "dark".to_string(),
         }
     }
+}
+
+// Modelos de Autenticação (Google, Apple e Sessão)
+#[derive(Debug, Deserialize)]
+pub struct SocialLoginRequest {
+    pub provider: String, // "google" | "apple"
+    pub id_token: Option<String>,
+    pub code: Option<String>,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AuthResponse {
+    pub token: String,
+    pub user: User,
 }

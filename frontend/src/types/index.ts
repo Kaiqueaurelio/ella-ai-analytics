@@ -1,3 +1,17 @@
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  avatar_url?: string;
+  provider: string; // 'google' | 'apple' | 'demo'
+  created_at: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
 export interface AttachmentInfo {
   filename: string;
   file_type: string;
@@ -16,6 +30,7 @@ export interface Message {
 
 export interface Conversation {
   id: string;
+  user_id?: string;
   title: string;
   model: string;
   created_at: string;
@@ -29,6 +44,7 @@ export interface ConversationDetail {
 
 export interface Memory {
   id: string;
+  user_id?: string;
   content: string;
   category: string;
   created_at: string;
@@ -36,6 +52,7 @@ export interface Memory {
 
 export interface Project {
   id: string;
+  user_id?: string;
   name: string;
   description: string;
   tech_stack: string;

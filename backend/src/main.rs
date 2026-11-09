@@ -7,7 +7,7 @@ mod models;
 use ai::orchestrator::AiOrchestrator;
 use ai::provider::NvidiaNimProvider;
 use axum::{
-    routing::{delete, get, patch, post},
+    routing::{delete, get, post},
     Router,
 };
 use db::Database;
@@ -65,6 +65,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         // Health
         .route("/api/health", get(handlers::settings::health_check))
+        // Autenticação (Google, Apple, Sessão)
+        .route("/api/auth/social", post(handlers::auth::social_login))
+        .route("/api/auth/me", get(handlers::auth::get_current_user))
+        .route("/api/auth/logout", post(handlers::auth::logout))
+        .route("/api/auth/config", get(handlers::auth::get_oauth_config))
         // Chat
         .route("/api/chat", post(handlers::chat::chat_stream))
         .route("/api/chat/sync", post(handlers::chat::chat_sync))

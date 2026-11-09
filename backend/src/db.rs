@@ -1,6 +1,5 @@
-use crate::models::{AppSettings, Conversation, Memory, Message, Project};
+use crate::models::{AppSettings, Conversation, Memory, Message, Project, User};
 use sqlx::{sqlite::SqlitePoolOptions, Pool, Sqlite};
-use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -23,12 +22,32 @@ impl Database {
     async fn init_schema(&self) -> Result<(), sqlx::Error> {
         sqlx::query(
             r#"
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL,
+                avatar_url TEXT,
+                provider TEXT NOT NULL,
+                provider_id TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
             CREATE TABLE IF NOT EXISTS conversations (
                 id TEXT PRIMARY KEY,
+                user_id TEXT,
                 title TEXT NOT NULL,
                 model TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS messages (
@@ -43,19 +62,23 @@ impl Database {
 
             CREATE TABLE IF NOT EXISTS memories (
                 id TEXT PRIMARY KEY,
+                user_id TEXT,
                 content TEXT NOT NULL,
                 category TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS projects (
                 id TEXT PRIMARY KEY,
+                user_id TEXT,
                 name TEXT NOT NULL,
                 description TEXT NOT NULL,
                 tech_stack TEXT NOT NULL,
                 state TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS settings (
@@ -65,15 +88,123 @@ impl Database {
 
             CREATE INDEX IF NOT EXISTS idx_messages_conv_id ON messages(conversation_id);
             CREATE INDEX IF NOT EXISTS idx_conv_updated_at ON conversations(updated_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
             "#,
         )
+        .execute(&self.pool)
+        .await?;
+
+        // Insere o usuário padrão Kaique Aurélio (Decode Analytics) se não existir
+        let admin_user = sqlx::query_as::<_, User>("SELECT * FROM users WHERE email = ?")
+            .bind("kaique@decodeanalytics.com")
+            .fetch_optional(&self.pool)
+            .await?;
+
+        if admin_user.is_none() {
+            let now = chrono::Utc::now().to_rfc3339();
+            sqlx::query(
+                "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind("user-kaique-decode")
+            .bind("kaique@decodeanalytics.com")
+            .bind("Kaique Aurélio")
+            .bind("https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256")
+            .bind("local")
+            .bind("kaique-001")
+            .bind(&now)
+            .execute(&self.pool)
+            .await?;
+        }
+
+        Ok(())
+    }
+
+    // --- Autenticação & Usuários ---
+    pub async fn get_or_create_user(
+        &self,
+        email: &str,
+        name: &str,
+        avatar_url: Option<&str>,
+        provider: &str,
+        provider_id: Option<&str>,
+    ) -> Result<User, sqlx::Error> {
+        let existing = sqlx::query_as::<_, User>("SELECT * FROM users WHERE email = ?")
+            .bind(email)
+            .fetch_optional(&self.pool)
+            .await?;
+
+        if let Some(user) = existing {
+            return Ok(user);
+        }
+
+        let id = Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+
+        sqlx::query(
+            "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&id)
+        .bind(email)
+        .bind(name)
+        .bind(avatar_url)
+        .bind(provider)
+        .bind(provider_id)
+        .bind(&now)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(User {
+            id,
+            email: email.to_string(),
+            name: name.to_string(),
+            avatar_url: avatar_url.map(|s| s.to_string()),
+            provider: provider.to_string(),
+            provider_id: provider_id.map(|s| s.to_string()),
+            created_at: now,
+        })
+    }
+
+    pub async fn create_session(&self, user_id: &str, token: &str) -> Result<(), sqlx::Error> {
+        let now = chrono::Utc::now();
+        let expires = now + chrono::Duration::days(30);
+
+        sqlx::query(
+            "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(token)
+        .bind(user_id)
+        .bind(expires.to_rfc3339())
+        .bind(now.to_rfc3339())
         .execute(&self.pool)
         .await?;
 
         Ok(())
     }
 
-    // Conversations
+    pub async fn get_user_by_session(&self, token: &str) -> Result<Option<User>, sqlx::Error> {
+        let session = sqlx::query_as::<_, User>(
+            r#"
+            SELECT u.* FROM users u
+            INNER JOIN sessions s ON u.id = s.user_id
+            WHERE s.token = ?
+            "#,
+        )
+        .bind(token)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(session)
+    }
+
+    pub async fn delete_session(&self, token: &str) -> Result<(), sqlx::Error> {
+        sqlx::query("DELETE FROM sessions WHERE token = ?")
+            .bind(token)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    // --- Conversations ---
     pub async fn list_conversations(&self, search: Option<&str>) -> Result<Vec<Conversation>, sqlx::Error> {
         if let Some(query) = search {
             let pattern = format!("%{}%", query);
@@ -107,9 +238,10 @@ impl Database {
     ) -> Result<Conversation, sqlx::Error> {
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query(
-            "INSERT INTO conversations (id, title, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO conversations (id, user_id, title, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(id)
+        .bind(Option::<String>::None)
         .bind(title)
         .bind(model)
         .bind(&now)
@@ -119,6 +251,7 @@ impl Database {
 
         Ok(Conversation {
             id: id.to_string(),
+            user_id: None,
             title: title.to_string(),
             model: model.to_string(),
             created_at: now.clone(),
@@ -161,7 +294,7 @@ impl Database {
         Ok(())
     }
 
-    // Messages
+    // --- Messages ---
     pub async fn list_messages(&self, conversation_id: &str) -> Result<Vec<Message>, sqlx::Error> {
         sqlx::query_as::<_, Message>(
             "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC",
@@ -205,7 +338,7 @@ impl Database {
         })
     }
 
-    // Memories
+    // --- Memories ---
     pub async fn list_memories(&self) -> Result<Vec<Memory>, sqlx::Error> {
         sqlx::query_as::<_, Memory>("SELECT * FROM memories ORDER BY created_at DESC")
             .fetch_all(&self.pool)
@@ -217,9 +350,10 @@ impl Database {
         let now = chrono::Utc::now().to_rfc3339();
 
         sqlx::query(
-            "INSERT INTO memories (id, content, category, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO memories (id, user_id, content, category, created_at) VALUES (?, ?, ?, ?, ?)",
         )
         .bind(&id)
+        .bind(Option::<String>::None)
         .bind(content)
         .bind(category)
         .bind(&now)
@@ -228,6 +362,7 @@ impl Database {
 
         Ok(Memory {
             id,
+            user_id: None,
             content: content.to_string(),
             category: category.to_string(),
             created_at: now,
@@ -242,7 +377,7 @@ impl Database {
         Ok(())
     }
 
-    // Projects
+    // --- Projects ---
     pub async fn list_projects(&self) -> Result<Vec<Project>, sqlx::Error> {
         sqlx::query_as::<_, Project>("SELECT * FROM projects ORDER BY updated_at DESC")
             .fetch_all(&self.pool)
@@ -267,9 +402,10 @@ impl Database {
         let now = chrono::Utc::now().to_rfc3339();
 
         sqlx::query(
-            "INSERT INTO projects (id, name, description, tech_stack, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO projects (id, user_id, name, description, tech_stack, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&id)
+        .bind(Option::<String>::None)
         .bind(name)
         .bind(description)
         .bind(tech_stack)
@@ -281,6 +417,7 @@ impl Database {
 
         Ok(Project {
             id,
+            user_id: None,
             name: name.to_string(),
             description: description.to_string(),
             tech_stack: tech_stack.to_string(),
@@ -298,7 +435,7 @@ impl Database {
         Ok(())
     }
 
-    // Settings
+    // --- Settings ---
     pub async fn get_settings(&self) -> Result<AppSettings, sqlx::Error> {
         let row = sqlx::query_scalar::<_, String>("SELECT value FROM settings WHERE key = 'app_settings'")
             .fetch_optional(&self.pool)

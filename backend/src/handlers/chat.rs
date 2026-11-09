@@ -1,14 +1,14 @@
 use crate::ai::orchestrator::AiOrchestrator;
 use crate::ai::provider::NvidiaNimProvider;
 use crate::db::Database;
-use crate::models::{Conversation, Message, SendMessageRequest, SendMessageSyncResponse};
+use crate::models::{SendMessageRequest, SendMessageSyncResponse};
 use async_stream::stream;
 use axum::{
     extract::State,
     http::StatusCode,
     response::{
         sse::{Event, KeepAlive, Sse},
-        IntoResponse, Json,
+        Json,
     },
 };
 use futures_util::Stream;

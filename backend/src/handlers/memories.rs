@@ -1,5 +1,5 @@
 use crate::handlers::chat::AppState;
-use crate::models::{CreateMemoryRequest, CreateProjectRequest, Memory, Project, UpdateProjectRequest};
+use crate::models::{CreateMemoryRequest, CreateProjectRequest, Memory, Project};
 use axum::{
     extract::{Path, State},
     http::StatusCode,

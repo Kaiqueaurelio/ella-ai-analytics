@@ -15,12 +15,20 @@ Desenvolvida com arquitetura de alta performance, foco em privacidade, modularid
 
 ---
 
+## 🔐 Autenticação e Perfis (Google & Apple)
+- **Login Social Oficial**: Suporte a autenticação com **Google** e **Apple** ID.
+- **Sessões Seguras**: Tokens de sessão com expiração e gerenciamento no banco de dados SQLite/PostgreSQL.
+- **Perfil do Usuário**: Sincronização de memórias, histórico de conversas e projetos associados ao usuário autenticado.
+- **Ambiente de Demonstração**: Acesso rápido com a identidade de **Kaique Aurélio (Decode Analytics)**.
+
+---
+
 ## 🛠️ Stack Tecnológico
 
 ### Backend (Rust)
 - **Rust & Axum 0.7**: Servidor HTTP assíncrono e concorrente de altíssima velocidade.
 - **Tokio**: Runtime assíncrono multi-thread.
-- **SQLx & SQLite**: Persistência relacional nativa e segura para histórico, mensagens, memórias e projetos.
+- **SQLx & SQLite / PostgreSQL**: Persistência relacional nativa e segura para usuários, sessões, conversas, histórico de mensagens, memórias e projetos.
 - **Reqwest & SSE**: Streaming em tempo real (Server-Sent Events) compatível com a API da NVIDIA NIM e padrão OpenAI.
 - **Tracing**: Observabilidade e logs estruturados.
 
@@ -29,7 +37,7 @@ Desenvolvida com arquitetura de alta performance, foco em privacidade, modularid
 - **Vite**: Ferramenta de build ultrarrápida.
 - **Tailwind CSS**: Design system customizado, elegante, moderno e escuro.
 - **Lucide Icons**: Iconografia limpa.
-- **React Markdown & Remark GFM**: Renderização de Markdown avançado, tabelas e blocos de código.
+- **React Markdown & Remark GFM**: Renderização de Markdown avançado, tabelas e blocos de código com cópia rápida.
 
 ### Inteligência Artificial
 - **NVIDIA NIM (`https://integrate.api.nvidia.com/v1`)**
@@ -74,53 +82,11 @@ Abra seu navegador em: **`http://localhost:5173`**
 
 ---
 
-## 📂 Estrutura do Repositório
-```text
-ella-ribeiro/
-├── backend/
-│   ├── .env                      # Chave da API NVIDIA NIM e configurações de porta
-│   ├── Cargo.toml                # Dependências Rust (Axum, SQLx, Tokio, Reqwest...)
-│   └── src/
-│       ├── main.rs               # Ponto de entrada, rotas e CORS
-│       ├── identity.rs           # Prompt de sistema oficial de Ella Ribeiro
-│       ├── models.rs             # Modelos de dados e structs
-│       ├── db.rs                 # Conexão e queries SQLite
-│       ├── ai/
-│       │   ├── provider.rs       # Cliente de streaming NVIDIA NIM
-│       │   └── orchestrator.rs   # Orquestrador de memórias, histórico e contexto
-│       └── handlers/
-│           ├── chat.rs           # Endpoints de streaming (/api/chat) e sync
-│           ├── conversations.rs  # Gerenciamento de histórico de conversas
-│           ├── memories.rs       # Gestão de memórias e projetos
-│           ├── files.rs          # Upload e extração de texto de documentos
-│           └── settings.rs       # Configurações de preferências e modelos
-│
-├── frontend/
-│   ├── package.json
-│   ├── vite.config.ts
-│   ├── tailwind.config.js
-│   ├── public/
-│   │   └── logo.svg              # Identidade visual exclusiva da Ella Ribeiro
-│   └── src/
-│       ├── components/
-│       │   ├── Sidebar.tsx       # Menu lateral, histórico, busca e navegação
-│       │   ├── ChatArea.tsx      # Área de mensagens, boas-vindas e Markdown
-│       │   ├── ChatInput.tsx     # Campo de texto, envio, anexos e atalhos
-│       │   ├── ModelSelector.tsx # Seletor de modelos de IA
-│       │   ├── ProjectsModal.tsx # Gerenciamento de projetos (ex: Pineapple Note)
-│       │   ├── MemoryModal.tsx   # Gerenciamento de memórias personalizadas
-│       │   └── SettingsModal.tsx # Ajustes de estilo, temperatura e perfil
-│       ├── services/
-│       │   └── api.ts            # Cliente HTTP e consumo de SSE Stream
-│       └── App.tsx               # Orquestrador central da UI
-│
-├── start.sh                      # Script de inicialização unificada
-└── README.md
+## 🔗 Repositório Oficial no GitHub
+- Repositório: `https://github.com/Kaiqueaurelio/ella-ai-analytics.git`
+
+Para enviar atualizações:
+```bash
+git remote set-url origin https://github.com/Kaiqueaurelio/ella-ai-analytics.git
+git push origin main
 ```
-
----
-
-## 🔒 Segurança e Privacidade
-- A chave de API **nunca** é exposta ao frontend ou gravada em repositórios públicos (`.env` listado no `.gitignore`).
-- As memórias persistentes são estritamente controladas e visualizáveis pelo usuário.
-- O histórico de conversas é armazenado localmente em banco de dados isolado.

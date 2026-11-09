@@ -10,9 +10,11 @@ import {
   Settings,
   Brain,
   FolderGit2,
-  Sparkles,
+  LogIn,
+  LogOut,
+  User as UserIcon,
 } from 'lucide-react';
-import { Conversation, Project } from '../types';
+import { Conversation, Project, User } from '../types';
 
 interface SidebarProps {
   conversations: Conversation[];
@@ -24,6 +26,9 @@ interface SidebarProps {
   onOpenSettings: () => void;
   onOpenMemories: () => void;
   onOpenProjects: () => void;
+  onOpenAuth: () => void;
+  currentUser: User | null;
+  onLogout: () => void;
   projects: Project[];
   activeProjectId: string | null;
   onSelectProject: (id: string | null) => void;
@@ -41,6 +46,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onOpenMemories,
   onOpenProjects,
+  onOpenAuth,
+  currentUser,
+  onLogout,
   projects,
   activeProjectId,
   onSelectProject,
@@ -113,7 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Projeto Ativo / Seletor de Contexto de Projeto */}
+      {/* Contexto de Projeto */}
       <div className="px-3 py-1.5 border-b border-slate-800/60">
         <div className="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1.5 px-1">
           <span className="flex items-center gap-1">
@@ -186,7 +194,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </div>
 
-                {/* Ações (Renomear / Excluir) */}
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   {isEditing ? (
                     <>
@@ -233,7 +240,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      {/* Rodapé: Memória, Projetos e Configurações */}
+      {/* Rodapé: Ações e Perfil do Usuário */}
       <div className="p-3 border-t border-slate-800/80 bg-[#0c101c] flex flex-col gap-1">
         <button
           onClick={onOpenMemories}
@@ -256,15 +263,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="flex items-center gap-2.5 w-full py-2 px-3 rounded-lg hover:bg-slate-900 text-xs text-slate-300 hover:text-white transition"
         >
           <Settings className="w-4 h-4 text-slate-400" />
-          <span>Configurações & Perfil</span>
+          <span>Configurações & IA</span>
         </button>
 
-        <div className="mt-2 pt-2 border-t border-slate-800/50 flex items-center justify-between px-2 text-[11px] text-slate-500">
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            Ella Online
-          </span>
-          <span>v1.0.0</span>
+        {/* Card de Usuário / Login Google & Apple */}
+        <div className="mt-2 pt-2 border-t border-slate-800/60">
+          {currentUser ? (
+            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-slate-800">
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                {currentUser.avatar_url ? (
+                  <img
+                    src={currentUser.avatar_url}
+                    alt={currentUser.name}
+                    className="w-7 h-7 rounded-full object-cover border border-brand-500/40"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-brand-600 flex items-center justify-center text-white text-xs font-bold">
+                    {currentUser.name.charAt(0)}
+                  </div>
+                )}
+                <div className="truncate">
+                  <div className="text-xs font-semibold text-white truncate flex items-center gap-1">
+                    {currentUser.name}
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {currentUser.email}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={onLogout}
+                className="p-1.5 text-slate-400 hover:text-red-400 rounded-lg transition"
+                title="Sair da conta"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={onOpenAuth}
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-brand-500/40 text-xs text-brand-300 font-medium transition"
+            >
+              <LogIn className="w-3.5 h-3.5 text-brand-400" />
+              <span>Entrar com Google ou Apple</span>
+            </button>
+          )}
         </div>
       </div>
     </aside>

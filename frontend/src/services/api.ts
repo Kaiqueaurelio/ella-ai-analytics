@@ -1,26 +1,83 @@
 import {
   AppSettings,
   AttachmentInfo,
+  AuthResponse,
   Conversation,
   ConversationDetail,
   Memory,
   ModelInfo,
   Project,
+  User,
 } from '../types';
 
 const API_BASE = '/api';
 
+function getHeaders(extra: Record<string, string> = {}) {
+  const token = localStorage.getItem('ella_token');
+  const headers: Record<string, string> = { ...extra };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 export const api = {
+  // Autenticação (Google, Apple, Local)
+  async socialLogin(payload: {
+    provider: string;
+    id_token?: string;
+    name?: string;
+    email?: string;
+    avatar_url?: string;
+  }): Promise<AuthResponse> {
+    const res = await fetch(`${API_BASE}/auth/social`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`Erro de autenticação: ${err}`);
+    }
+    return res.json();
+  },
+
+  async getCurrentUser(): Promise<User | null> {
+    const token = localStorage.getItem('ella_token');
+    if (!token) return null;
+    try {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        headers: getHeaders(),
+      });
+      if (!res.ok) return null;
+      return res.json();
+    } catch {
+      return null;
+    }
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+    } finally {
+      localStorage.removeItem('ella_token');
+      localStorage.removeItem('ella_user');
+    }
+  },
+
   // Conversas
   async listConversations(query?: string): Promise<Conversation[]> {
     const url = query ? `${API_BASE}/conversations?q=${encodeURIComponent(query)}` : `${API_BASE}/conversations`;
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: getHeaders() });
     if (!res.ok) throw new Error('Falha ao listar conversas');
     return res.json();
   },
 
   async getConversation(id: string): Promise<ConversationDetail> {
-    const res = await fetch(`${API_BASE}/conversations/${id}`);
+    const res = await fetch(`${API_BASE}/conversations/${id}`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Falha ao obter conversa');
     return res.json();
   },
@@ -28,7 +85,7 @@ export const api = {
   async createConversation(title?: string, model?: string): Promise<Conversation> {
     const res = await fetch(`${API_BASE}/conversations`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ title, model }),
     });
     if (!res.ok) throw new Error('Falha ao criar conversa');
@@ -38,7 +95,7 @@ export const api = {
   async updateConversationTitle(id: string, title: string): Promise<void> {
     const res = await fetch(`${API_BASE}/conversations/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ title }),
     });
     if (!res.ok) throw new Error('Falha ao atualizar conversa');
@@ -47,6 +104,7 @@ export const api = {
   async deleteConversation(id: string): Promise<void> {
     const res = await fetch(`${API_BASE}/conversations/${id}`, {
       method: 'DELETE',
+      headers: getHeaders(),
     });
     if (!res.ok) throw new Error('Falha ao excluir conversa');
   },
@@ -67,7 +125,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(params),
       });
 
@@ -116,7 +174,7 @@ export const api = {
               return;
             }
           } catch {
-            // Ignora fragmentos que não sejam json completos ainda
+            // fragmento parcial
           }
         }
       }
@@ -129,14 +187,14 @@ export const api = {
 
   // Modelos
   async listModels(): Promise<ModelInfo[]> {
-    const res = await fetch(`${API_BASE}/models`);
+    const res = await fetch(`${API_BASE}/models`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Falha ao carregar modelos');
     return res.json();
   },
 
   // Memórias
   async listMemories(): Promise<Memory[]> {
-    const res = await fetch(`${API_BASE}/memories`);
+    const res = await fetch(`${API_BASE}/memories`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Falha ao listar memórias');
     return res.json();
   },
@@ -144,7 +202,7 @@ export const api = {
   async createMemory(content: string, category = 'fact'): Promise<Memory> {
     const res = await fetch(`${API_BASE}/memories`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ content, category }),
     });
     if (!res.ok) throw new Error('Falha ao salvar memória');
@@ -152,13 +210,16 @@ export const api = {
   },
 
   async deleteMemory(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/memories/${id}`, { method: 'DELETE' });
+    const res = await fetch(`${API_BASE}/memories/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(),
+    });
     if (!res.ok) throw new Error('Falha ao excluir memória');
   },
 
   // Projetos
   async listProjects(): Promise<Project[]> {
-    const res = await fetch(`${API_BASE}/projects`);
+    const res = await fetch(`${API_BASE}/projects`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Falha ao listar projetos');
     return res.json();
   },
@@ -171,7 +232,7 @@ export const api = {
   }): Promise<Project> {
     const res = await fetch(`${API_BASE}/projects`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(project),
     });
     if (!res.ok) throw new Error('Falha ao criar projeto');
@@ -179,7 +240,10 @@ export const api = {
   },
 
   async deleteProject(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE' });
+    const res = await fetch(`${API_BASE}/projects/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(),
+    });
     if (!res.ok) throw new Error('Falha ao excluir projeto');
   },
 
@@ -191,6 +255,7 @@ export const api = {
     }
     const res = await fetch(`${API_BASE}/upload`, {
       method: 'POST',
+      headers: getHeaders(),
       body: formData,
     });
     if (!res.ok) throw new Error('Falha no upload do arquivo');
@@ -199,7 +264,7 @@ export const api = {
 
   // Configurações
   async getSettings(): Promise<AppSettings> {
-    const res = await fetch(`${API_BASE}/settings`);
+    const res = await fetch(`${API_BASE}/settings`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Falha ao carregar configurações');
     return res.json();
   },
@@ -207,7 +272,7 @@ export const api = {
   async updateSettings(settings: AppSettings): Promise<void> {
     const res = await fetch(`${API_BASE}/settings`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(settings),
     });
     if (!res.ok) throw new Error('Falha ao salvar configurações');
