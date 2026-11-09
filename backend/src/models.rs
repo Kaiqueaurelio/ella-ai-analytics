@@ -1,0 +1,129 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Conversation {
+    pub id: String,
+    pub title: String,
+    pub model: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Message {
+    pub id: String,
+    pub conversation_id: String,
+    pub role: String, // "system", "user", "assistant"
+    pub content: String,
+    pub attachments: Option<String>, // JSON string de anexos
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Memory {
+    pub id: String,
+    pub content: String,
+    pub category: String, // "preference", "fact", "instruction"
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub tech_stack: String,
+    pub state: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttachmentInfo {
+    pub filename: String,
+    pub file_type: String,
+    pub size_bytes: usize,
+    pub extracted_text: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateConversationRequest {
+    pub title: Option<String>,
+    pub model: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateConversationRequest {
+    pub title: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SendMessageRequest {
+    pub conversation_id: Option<String>,
+    pub content: String,
+    pub model: Option<String>,
+    pub attachments: Option<Vec<AttachmentInfo>>,
+    pub project_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SendMessageSyncResponse {
+    pub conversation_id: String,
+    pub user_message: Message,
+    pub assistant_message: Message,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateMemoryRequest {
+    pub content: String,
+    pub category: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateProjectRequest {
+    pub name: String,
+    pub description: String,
+    pub tech_stack: String,
+    pub state: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateProjectRequest {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub tech_stack: Option<String>,
+    pub state: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ModelInfo {
+    pub id: String,
+    pub name: String,
+    pub provider: String,
+    pub description: String,
+    pub context_length: u32,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AppSettings {
+    pub user_name: String,
+    pub default_model: String,
+    pub temperature: f32,
+    pub custom_instructions: String,
+    pub theme: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            user_name: "Usuário".to_string(),
+            default_model: "meta/llama-3.1-70b-instruct".to_string(),
+            temperature: 0.7,
+            custom_instructions: String::new(),
+            theme: "dark".to_string(),
+        }
+    }
+}

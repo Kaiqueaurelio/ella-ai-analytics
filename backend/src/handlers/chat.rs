@@ -1,0 +1,208 @@
+use crate::ai::orchestrator::AiOrchestrator;
+use crate::ai::provider::NvidiaNimProvider;
+use crate::db::Database;
+use crate::models::{Conversation, Message, SendMessageRequest, SendMessageSyncResponse};
+use async_stream::stream;
+use axum::{
+    extract::State,
+    http::StatusCode,
+    response::{
+        sse::{Event, KeepAlive, Sse},
+        IntoResponse, Json,
+    },
+};
+use futures_util::Stream;
+use std::convert::Infallible;
+use std::sync::Arc;
+use tokio::sync::mpsc;
+use uuid::Uuid;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: Database,
+    pub provider: NvidiaNimProvider,
+    pub orchestrator: Arc<AiOrchestrator>,
+}
+
+pub async fn chat_sync(
+    State(state): State<AppState>,
+    Json(payload): Json<SendMessageRequest>,
+) -> Result<Json<SendMessageSyncResponse>, (StatusCode, String)> {
+    let conv_id = match payload.conversation_id {
+        Some(id) if !id.trim().is_empty() => id,
+        _ => {
+            // Cria nova conversa com título gerado dos primeiros caracteres
+            let new_id = Uuid::new_v4().to_string();
+            let title = payload
+                .content
+                .chars()
+                .take(35)
+                .collect::<String>();
+            let model_name = payload
+                .model
+                .as_deref()
+                .unwrap_or("meta/llama-3.1-70b-instruct");
+            state
+                .db
+                .create_conversation(&new_id, &title, model_name)
+                .await
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            new_id
+        }
+    };
+
+    let att_json = payload.attachments.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default());
+    let user_msg = state
+        .db
+        .add_message(&conv_id, "user", &payload.content, att_json.as_deref())
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let context_messages = state
+        .orchestrator
+        .assemble_context(
+            Some(&conv_id),
+            &payload.content,
+            payload.attachments.as_deref(),
+            payload.project_id.as_deref(),
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let model = payload
+        .model
+        .as_deref()
+        .unwrap_or("meta/llama-3.1-70b-instruct");
+
+    let settings = state.db.get_settings().await.unwrap_or_default();
+
+    let reply = state
+        .provider
+        .chat_sync(model, context_messages, settings.temperature)
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+
+    let assistant_msg = state
+        .db
+        .add_message(&conv_id, "assistant", &reply, None)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(SendMessageSyncResponse {
+        conversation_id: conv_id,
+        user_message: user_msg,
+        assistant_message: assistant_msg,
+    }))
+}
+
+pub async fn chat_stream(
+    State(state): State<AppState>,
+    Json(payload): Json<SendMessageRequest>,
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, (StatusCode, String)> {
+    let is_new = payload.conversation_id.is_none()
+        || payload
+            .conversation_id
+            .as_ref()
+            .map(|s| s.trim().is_empty())
+            .unwrap_or(true);
+
+    let conv_id = if is_new {
+        let new_id = Uuid::new_v4().to_string();
+        let title = payload.content.chars().take(35).collect::<String>();
+        let model_name = payload
+            .model
+            .as_deref()
+            .unwrap_or("meta/llama-3.1-70b-instruct");
+        state
+            .db
+            .create_conversation(&new_id, &title, model_name)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        new_id
+    } else {
+        payload.conversation_id.clone().unwrap()
+    };
+
+    let att_json = payload.attachments.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default());
+    let _ = state
+        .db
+        .add_message(&conv_id, "user", &payload.content, att_json.as_deref())
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let context_messages = state
+        .orchestrator
+        .assemble_context(
+            Some(&conv_id),
+            &payload.content,
+            payload.attachments.as_deref(),
+            payload.project_id.as_deref(),
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let model = payload
+        .model
+        .clone()
+        .unwrap_or_else(|| "meta/llama-3.1-70b-instruct".to_string());
+
+    let settings = state.db.get_settings().await.unwrap_or_default();
+    let temperature = settings.temperature;
+
+    let (tx, mut rx) = mpsc::channel::<Result<String, String>>(100);
+
+    let provider = state.provider.clone();
+    tokio::spawn(async move {
+        provider
+            .chat_stream(&model, context_messages, temperature, tx)
+            .await;
+    });
+
+    let db_clone = state.db.clone();
+    let conv_id_clone = conv_id.clone();
+
+    let output_stream = stream! {
+        // Envia o conversation_id de início
+        let start_event = serde_json::json!({
+            "type": "start",
+            "conversation_id": conv_id_clone
+        });
+        yield Ok(Event::default().data(start_event.to_string()));
+
+        let mut full_response = String::new();
+
+        while let Some(msg_res) = rx.recv().await {
+            match msg_res {
+                Ok(token) => {
+                    full_response.push_str(&token);
+                    let token_event = serde_json::json!({
+                        "type": "token",
+                        "token": token
+                    });
+                    yield Ok(Event::default().data(token_event.to_string()));
+                }
+                Err(err) => {
+                    let err_event = serde_json::json!({
+                        "type": "error",
+                        "error": err
+                    });
+                    yield Ok(Event::default().data(err_event.to_string()));
+                    return;
+                }
+            }
+        }
+
+        // Salva a resposta completa no banco de dados SQLite
+        if !full_response.is_empty() {
+            let _ = db_clone.add_message(&conv_id_clone, "assistant", &full_response, None).await;
+        }
+
+        let done_event = serde_json::json!({
+            "type": "done",
+            "conversation_id": conv_id_clone
+        });
+        yield Ok(Event::default().data(done_event.to_string()));
+    };
+
+    Ok(Sse::new(output_stream).keep_alive(KeepAlive::default()))
+}
