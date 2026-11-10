@@ -82,32 +82,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isAdmin = currentUser?.role === 'admin' || currentUser?.email === 'kcaiqueo@gmail.com' || currentUser?.email.includes('kaique');
 
   return (
-    <aside className="w-80 h-full bg-[#0f1422] border-r border-slate-800 flex flex-col select-none text-slate-300">
-      {/* Cabeçalho da Aplicação: Identidade ELLA RIBEIRO & Decode Analytics */}
-      <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-700 via-brand-600 to-indigo-500 shadow-lg shadow-brand-500/20">
-            <img src="/logo.svg" alt="Ella Ribeiro Logo" className="w-6 h-6" />
+    <aside className="w-72 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300">
+      {/* Cabeçalho Minimalista no padrão GPT/Gemini */}
+      <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-700 via-brand-600 to-indigo-500 shadow-md">
+            <img src="/logo.svg" alt="Ella Ribeiro Logo" className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-semibold text-white tracking-wide text-base flex items-center gap-1.5">
+            <h1 className="font-semibold text-white tracking-tight text-sm flex items-center gap-1">
               ELLA RIBEIRO
             </h1>
-            <p className="text-[11px] uppercase tracking-wider text-brand-400 font-medium">
+            <p className="text-[10px] tracking-wider text-slate-400 font-medium">
               Decode Analytics
             </p>
           </div>
         </div>
       </div>
 
-      {/* Botão Nova Conversa */}
+      {/* Botão Nova Conversa Minimalista estilo GPT */}
       <div className="p-3">
         <button
           onClick={onNewConversation}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-medium text-sm shadow-md shadow-brand-900/30 transition-all duration-200 active:scale-[0.98]"
+          className="w-full flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white font-medium text-xs transition duration-150 active:scale-[0.99]"
         >
-          <Plus className="w-4 h-4" />
-          <span>Nova conversa</span>
+          <span className="flex items-center gap-2">
+            <Plus className="w-4 h-4 text-brand-300" />
+            Nova conversa
+          </span>
+          <span className="text-[10px] text-slate-500 font-mono border border-white/10 px-1.5 py-0.5 rounded">
+            Ctrl K
+          </span>
         </button>
       </div>
 

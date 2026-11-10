@@ -70,30 +70,30 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#0b0f19] overflow-hidden">
+    <div className="flex-1 flex flex-col h-full bg-[#0d0f12] overflow-hidden">
       {/* Barra Superior Discreta e Elegante (Estilo ChatGPT com Marca Decode Analytics) */}
-      <header className="h-14 border-b border-slate-800/80 px-6 flex items-center justify-between bg-[#0e1320]/80 backdrop-blur-md z-10">
+      <header className="h-13 border-b border-white/[0.05] px-6 py-3 flex items-center justify-between bg-[#11141a]/60 backdrop-blur-xl z-10">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-white tracking-wide text-sm">
-              ELLA RIBEIRO
+            <span className="font-semibold text-white tracking-tight text-sm">
+              Ella Ribeiro
             </span>
-            <span className="text-slate-600">/</span>
-            <span className="text-xs text-brand-400 font-medium">Decode Analytics</span>
+            <span className="text-white/20">·</span>
+            <span className="text-xs text-slate-400 font-normal">Decode Analytics</span>
           </div>
 
           {activeProjectName && (
-            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] bg-brand-950 text-brand-300 border border-brand-800/60 px-2.5 py-0.5 rounded-full font-medium">
-              📁 Projeto: {activeProjectName}
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.08] px-2.5 py-0.5 rounded-full font-medium">
+              📁 {activeProjectName}
             </span>
           )}
         </div>
 
         {/* Emblema Sutil de Inteligência Ella */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 py-1 px-3 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300">
+          <div className="flex items-center gap-1.5 py-1 px-3 rounded-full bg-white/[0.04] border border-white/[0.08] text-xs text-slate-300">
             <Sparkles className="w-3.5 h-3.5 text-brand-400" />
-            <span className="font-medium">Ella Inteligência</span>
+            <span className="font-medium text-xs">Ella</span>
           </div>
         </div>
       </header>
@@ -102,92 +102,87 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       <div className="flex-1 overflow-y-auto p-4 sm:p-6" ref={scrollRef}>
         {messages.length === 0 && !streamingToken ? (
           <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center px-4">
-            {/* Ícone de Destaque da Ella */}
-            <div className="relative mb-5 group">
-              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-brand-600 to-indigo-600 opacity-60 blur group-hover:opacity-100 transition duration-500"></div>
-              <div className="relative w-16 h-16 rounded-2xl bg-[#141b2d] border border-brand-500/30 flex items-center justify-center p-3 shadow-2xl">
-                <img src="/logo.svg" alt="Ella Ribeiro" className="w-10 h-10" />
+            {/* Ícone Minimalista Estilo Gemini Glow */}
+            <div className="relative mb-6">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-600/20 via-indigo-500/20 to-sky-400/20 border border-white/10 flex items-center justify-center p-3 shadow-xl backdrop-blur-md">
+                <img src="/logo.svg" alt="Ella Ribeiro" className="w-8 h-8" />
               </div>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
+            <h2 className="text-3xl font-medium text-white tracking-tight">
               Olá! Eu sou Ella Ribeiro.
             </h2>
-            <p className="text-base text-brand-300 font-medium mt-1">
+            <p className="text-base text-slate-400 font-normal mt-1.5">
               Como posso ajudar você hoje?
             </p>
-            <p className="text-xs sm:text-sm text-slate-400 mt-2 max-w-md">
-              Uma inteligência artificial pessoal para conversar, criar, programar, analisar
-              documentos e desenvolver projetos.
-            </p>
 
-            {/* Cards de Início Rápido (Inspirados nas Ações do ChatGPT) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-8 w-full">
+            {/* Cards de Sugestões Minimalistas estilo Gemini/GPT */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-8 w-full">
               <button
                 onClick={() =>
                   onQuickPrompt(
                     'Como implementar uma arquitetura modular concorrente em Rust com Axum e Tokio?'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/80 hover:border-brand-500/40 text-left transition-all duration-200 group"
+                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
               >
-                <div className="flex items-center gap-2.5 text-brand-400 text-xs font-semibold mb-1">
-                  <Code2 className="w-4 h-4 text-brand-400 group-hover:scale-110 transition" />
+                <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
+                  <Code2 className="w-4 h-4 text-brand-300" />
                   Programação & Arquitetura
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-2">
-                  Construir sistemas performáticos, APIs com Axum, depurar erros ou arquiteturas.
+                <div className="text-xs text-slate-400 line-clamp-1">
+                  Construir sistemas performáticos, APIs com Axum e Rust.
                 </div>
               </button>
 
               <button
                 onClick={() =>
                   onQuickPrompt(
-                    'Vamos organizar e planejar um novo aplicativo! Por onde começamos o design de arquitetura?'
+                    'Vamos planejar o roadmap e a arquitetura de um novo produto digital.'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/80 hover:border-brand-500/40 text-left transition-all duration-200 group"
+                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
               >
-                <div className="flex items-center gap-2.5 text-indigo-400 text-xs font-semibold mb-1">
-                  <Lightbulb className="w-4 h-4 text-indigo-400 group-hover:scale-110 transition" />
-                  Projetos & Criatividade
+                <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
+                  <Lightbulb className="w-4 h-4 text-indigo-300" />
+                  Projetos & Estratégia
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-2">
-                  Estruturar ideias, cronogramas, telas ou dar continuidade a projetos em andamento.
+                <div className="text-xs text-slate-400 line-clamp-1">
+                  Estruturar ideias, cronogramas e escopo de soluções.
                 </div>
               </button>
 
               <button
                 onClick={() =>
                   onQuickPrompt(
-                    'Explique de forma intuitiva como redes neurais e modelos de linguagem aprendem a prever o próximo token.'
+                    'Explique de forma intuitiva como funciona o algoritmo de atenção em Transformers.'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/80 hover:border-brand-500/40 text-left transition-all duration-200 group"
+                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
               >
-                <div className="flex items-center gap-2.5 text-purple-400 text-xs font-semibold mb-1">
-                  <GraduationCap className="w-4 h-4 text-purple-400 group-hover:scale-110 transition" />
+                <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
+                  <GraduationCap className="w-4 h-4 text-sky-300" />
                   Tutoria & Aprendizado
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-2">
-                  Explicar conceitos difíceis com didática, analogias claras e exercícios práticos.
+                <div className="text-xs text-slate-400 line-clamp-1">
+                  Explicar conceitos avançados com analogias claras.
                 </div>
               </button>
 
               <button
                 onClick={() =>
                   onQuickPrompt(
-                    'Vou anexar um documento ou código. Você pode analisar os pontos fortes e o que precisa ser ajustado?'
+                    'Vou anexar um documento ou código. Pode analisar pontos fortes e melhorias?'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/80 hover:border-brand-500/40 text-left transition-all duration-200 group"
+                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
               >
-                <div className="flex items-center gap-2.5 text-teal-400 text-xs font-semibold mb-1">
-                  <FileText className="w-4 h-4 text-teal-400 group-hover:scale-110 transition" />
+                <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
+                  <FileText className="w-4 h-4 text-teal-300" />
                   Análise de Documentos
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-2">
-                  Revise relatórios, arquivos técnicos, especificações e contratos com precisão.
+                <div className="text-xs text-slate-400 line-clamp-1">
+                  Revise relatórios e especificações técnicas com rigor.
                 </div>
               </button>
             </div>
@@ -211,20 +206,20 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   className={`flex gap-3 sm:gap-4 ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
                   {!isUser && (
-                    <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-md flex-shrink-0 mt-0.5">
+                    <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-sm flex-shrink-0 mt-0.5">
                       <img src="/logo.svg" alt="Ella" className="w-full h-full" />
                     </div>
                   )}
 
                   <div
-                    className={`max-w-[85%] rounded-3xl p-4 sm:p-5 text-sm leading-relaxed ${
+                    className={`max-w-[85%] rounded-2xl p-4 sm:p-5 text-sm leading-relaxed ${
                       isUser
-                        ? 'bg-[#1b2234] text-white shadow-lg border border-slate-700/60'
-                        : 'bg-transparent text-slate-100'
+                        ? 'bg-[#1e232d] text-white shadow-sm border border-white/[0.08]'
+                        : 'bg-transparent text-slate-100 pl-0 sm:pl-1'
                     }`}
                   >
                     {!isUser && (
-                      <div className="flex items-center gap-2 mb-2 text-xs text-brand-300 font-semibold tracking-wide">
+                      <div className="flex items-center gap-2 mb-2 text-xs text-slate-300 font-medium tracking-tight">
                         <span>Ella Ribeiro</span>
                       </div>
                     )}

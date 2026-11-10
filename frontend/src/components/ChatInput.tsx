@@ -108,8 +108,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </div>
         )}
 
-        {/* Caixa de Entrada Estilo GPT com Identidade Decode Analytics */}
-        <div className="relative rounded-3xl bg-[#131929] border border-slate-700/80 focus-within:border-brand-500/80 shadow-2xl transition-all duration-200 flex flex-col p-2 sm:p-3">
+        {/* Caixa de Entrada Estilo GPT / Gemini */}
+        <div className="relative rounded-2xl bg-[#181c24] border border-white/[0.08] focus-within:border-white/20 shadow-xl transition duration-150 flex flex-col p-2 sm:p-2.5">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -117,12 +117,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onChange={(e) => setContent(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="w-full bg-transparent px-3 pt-1 pb-2 text-sm text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[46px] max-h-[220px] leading-relaxed"
+            className="w-full bg-transparent px-3 pt-1.5 pb-2 text-sm text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[44px] max-h-[200px] leading-relaxed"
           />
 
           <div className="flex items-center justify-between pt-1 px-1">
-            {/* Ferramentas Estilo GPT (Pesquisa Web / Anexo / Ações Rápidas) */}
-            <div className="flex items-center gap-1.5">
+            {/* Ferramentas Estilo GPT / Gemini */}
+            <div className="flex items-center gap-1">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -136,8 +136,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading || isStreaming}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 text-xs"
-                title="Anexar documentos, arquivos ou código"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 text-xs"
+                title="Anexar documentos ou código"
               >
                 {isUploading ? (
                   <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
@@ -147,29 +147,29 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <span className="hidden sm:inline font-medium">Anexar</span>
               </button>
 
-              {/* Botão de Pesquisa Web Integrada (Igual ao ChatGPT Search) */}
+              {/* Botão de Pesquisa Web Integrada */}
               <button
                 type="button"
                 onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-                className={`p-2 rounded-xl transition flex items-center gap-1.5 text-xs font-medium ${
+                className={`p-1.5 rounded-lg transition flex items-center gap-1.5 text-xs font-medium ${
                   webSearchEnabled
-                    ? 'bg-brand-600/20 text-brand-300 border border-brand-500/40 shadow-sm'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    ? 'bg-white/10 text-white border border-white/20 shadow-sm'
+                    : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
                 title="Ativar busca em tempo real na internet"
               >
-                <Globe className={`w-4 h-4 ${webSearchEnabled ? 'text-brand-400' : ''}`} />
+                <Globe className={`w-4 h-4 ${webSearchEnabled ? 'text-sky-400' : ''}`} />
                 <span className="hidden sm:inline">Pesquisa</span>
               </button>
             </div>
 
-            {/* Botão Enviar / Parar Streaming */}
+            {/* Botão Enviar / Parar Streaming estilo Pill GPT */}
             <div className="flex items-center gap-2">
               {isStreaming ? (
                 <button
                   type="button"
                   onClick={onStopStreaming}
-                  className="w-9 h-9 rounded-2xl bg-white hover:bg-slate-200 text-slate-900 transition flex items-center justify-center shadow-lg active:scale-95"
+                  className="w-8 h-8 rounded-xl bg-white hover:bg-slate-200 text-slate-950 transition flex items-center justify-center shadow-md active:scale-95"
                   title="Interromper geração"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" />
@@ -179,22 +179,21 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   type="button"
                   onClick={handleSend}
                   disabled={!content.trim() && attachments.length === 0}
-                  className={`w-9 h-9 rounded-2xl transition flex items-center justify-center shadow-md active:scale-95 ${
+                  className={`w-8 h-8 rounded-xl transition flex items-center justify-center shadow-sm active:scale-95 ${
                     content.trim() || attachments.length > 0
-                      ? 'bg-white text-slate-900 hover:bg-slate-200 shadow-brand-900/30'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      ? 'bg-white text-slate-950 hover:bg-slate-200'
+                      : 'bg-white/[0.06] text-slate-500 cursor-not-allowed'
                   }`}
                   title="Enviar mensagem"
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        <div className="mt-2.5 text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-          <Sparkles className="w-3 h-3 text-brand-400" />
+        <div className="mt-2 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
           <span>Ella Ribeiro pode cometer erros. Verifique informações importantes.</span>
         </div>
       </div>
