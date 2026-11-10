@@ -74,6 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/admin/audit-logs", get(handlers::auth::list_audit_logs))
         .route("/api/admin/users", get(handlers::auth::list_users))
         .route("/api/admin/audit-logs/:id/status", patch(handlers::auth::update_audit_status))
+        .route("/api/admin/assess-policy", post(handlers::auth::assess_policy_violation))
         // Chat
         .route("/api/chat", post(handlers::chat::chat_stream))
         .route("/api/chat/sync", post(handlers::chat::chat_sync))

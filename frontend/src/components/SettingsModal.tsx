@@ -284,14 +284,94 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Bloco 3: Estilo e Tom (Dropdowns Idênticos à Captura) */}
+            {/* Bloco 3: Estilo e Tom (Warmth, Enthusiasm, Emoji, Titles & Lists, Tone) */}
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-white">Estilo e Tom de Resposta</h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">Estilo, Calor e Tom de Resposta</h3>
+                <span className="text-[10px] text-brand-300 font-mono bg-brand-500/10 border border-brand-500/20 px-2 py-0.5 rounded-full">
+                  Inteligência Decode Analytics
+                </span>
+              </div>
 
               <div className="bg-[#121826] border border-slate-800 rounded-2xl p-2 divide-y divide-slate-800/80 text-xs">
+                {/* Calor humano / Acolhimento (Warmth) */}
+                <div className="flex items-center justify-between p-3">
+                  <div>
+                    <span className="text-slate-300 font-medium block">Calor humano (Warmth)</span>
+                    <span className="text-[11px] text-slate-500">Nível de acolhimento e empatia nas respostas</span>
+                  </div>
+                  <select
+                    value={settings.warmth || 'Acolhedor'}
+                    onChange={(e) => handleSave({ ...settings, warmth: e.target.value })}
+                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
+                  >
+                    <option value="Acolhedor">Acolhedor (Recomendado)</option>
+                    <option value="Muito Caloroso">Muito Caloroso</option>
+                    <option value="Padrão">Padrão</option>
+                    <option value="Frio/Direto">Frio / Direto</option>
+                  </select>
+                </div>
+
+                {/* Entusiasmo (Enthusiasm) */}
+                <div className="flex items-center justify-between p-3">
+                  <div>
+                    <span className="text-slate-300 font-medium block">Entusiasmo</span>
+                    <span className="text-[11px] text-slate-500">Energia e expressividade durante a conversa</span>
+                  </div>
+                  <select
+                    value={settings.enthusiasm}
+                    onChange={(e) => handleSave({ ...settings, enthusiasm: e.target.value })}
+                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
+                  >
+                    <option value="Padrão">Padrão</option>
+                    <option value="Moderado">Moderado</option>
+                    <option value="Alto">Alto</option>
+                    <option value="Baixo">Baixo</option>
+                  </select>
+                </div>
+
+                {/* Emoji (Emoji Usage) */}
+                <div className="flex items-center justify-between p-3">
+                  <div>
+                    <span className="text-slate-300 font-medium block">Uso de Emoji</span>
+                    <span className="text-[11px] text-slate-500">Frequência de emoticons e ícones</span>
+                  </div>
+                  <select
+                    value={settings.emoji_usage}
+                    onChange={(e) => handleSave({ ...settings, emoji_usage: e.target.value })}
+                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
+                  >
+                    <option value="Padrão">Padrão</option>
+                    <option value="Moderado">Moderado</option>
+                    <option value="Frequente">Frequente</option>
+                    <option value="Nenhum">Nenhum (Texto Puro)</option>
+                  </select>
+                </div>
+
+                {/* Títulos e listas (Titles and Lists) */}
+                <div className="flex items-center justify-between p-3">
+                  <div>
+                    <span className="text-slate-300 font-medium block">Títulos e listas</span>
+                    <span className="text-[11px] text-slate-500">Estruturação visual com tópicos e títulos markdown</span>
+                  </div>
+                  <select
+                    value={settings.titles_and_lists}
+                    onChange={(e) => handleSave({ ...settings, titles_and_lists: e.target.value })}
+                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
+                  >
+                    <option value="Padrão">Padrão</option>
+                    <option value="Mais listas">Mais listas e bullet points</option>
+                    <option value="Apenas parágrafos">Apenas parágrafos contínuos</option>
+                    <option value="Mínimo de formatação">Mínimo de formatação</option>
+                  </select>
+                </div>
+
                 {/* Estilo e tom básicos */}
                 <div className="flex items-center justify-between p-3">
-                  <span className="text-slate-300 font-medium">Estilo e tom básicos</span>
+                  <div>
+                    <span className="text-slate-300 font-medium block">Estilo de comunicação</span>
+                    <span className="text-[11px] text-slate-500">Personalidade central das respostas</span>
+                  </div>
                   <select
                     value={settings.tone_style}
                     onChange={(e) => handleSave({ ...settings, tone_style: e.target.value })}
@@ -306,7 +386,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {/* Cordialidade */}
                 <div className="flex items-center justify-between p-3">
-                  <span className="text-slate-300 font-medium">Cordialidade</span>
+                  <div>
+                    <span className="text-slate-300 font-medium block">Cordialidade</span>
+                    <span className="text-[11px] text-slate-500">Formalidade no tratamento</span>
+                  </div>
                   <select
                     value={settings.cordiality}
                     onChange={(e) => handleSave({ ...settings, cordiality: e.target.value })}
@@ -315,62 +398,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <option value="Padrão">Padrão</option>
                     <option value="Formal">Formal</option>
                     <option value="Casual">Casual</option>
-                  </select>
-                </div>
-
-                {/* Entusiasmo */}
-                <div className="flex items-center justify-between p-3">
-                  <span className="text-slate-300 font-medium">Entusiasmo</span>
-                  <select
-                    value={settings.enthusiasm}
-                    onChange={(e) => handleSave({ ...settings, enthusiasm: e.target.value })}
-                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
-                  >
-                    <option value="Padrão">Padrão</option>
-                    <option value="Baixo">Baixo</option>
-                    <option value="Alto">Alto</option>
-                  </select>
-                </div>
-
-                {/* Emoji */}
-                <div className="flex items-center justify-between p-3">
-                  <span className="text-slate-300 font-medium">Emoji</span>
-                  <select
-                    value={settings.emoji_usage}
-                    onChange={(e) => handleSave({ ...settings, emoji_usage: e.target.value })}
-                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
-                  >
-                    <option value="Padrão">Padrão</option>
-                    <option value="Moderado">Moderado</option>
-                    <option value="Nenhum">Nenhum</option>
-                  </select>
-                </div>
-
-                {/* Respostas visuais */}
-                <div className="flex items-center justify-between p-3">
-                  <span className="text-slate-300 font-medium">Respostas visuais</span>
-                  <select
-                    value={settings.visual_responses}
-                    onChange={(e) => handleSave({ ...settings, visual_responses: e.target.value })}
-                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
-                  >
-                    <option value="Padrão">Padrão</option>
-                    <option value="Conciso">Conciso</option>
-                    <option value="Detalhado">Detalhado</option>
-                  </select>
-                </div>
-
-                {/* Títulos e listas */}
-                <div className="flex items-center justify-between p-3">
-                  <span className="text-slate-300 font-medium">Títulos e listas</span>
-                  <select
-                    value={settings.titles_and_lists}
-                    onChange={(e) => handleSave({ ...settings, titles_and_lists: e.target.value })}
-                    className="bg-[#1a2133] border border-slate-700 text-white rounded-xl px-3 py-1.5 focus:outline-none focus:border-brand-500 cursor-pointer"
-                  >
-                    <option value="Padrão">Padrão</option>
-                    <option value="Mais listas">Mais listas</option>
-                    <option value="Apenas parágrafos">Apenas parágrafos</option>
                   </select>
                 </div>
               </div>

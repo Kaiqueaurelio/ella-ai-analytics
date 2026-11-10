@@ -94,6 +94,31 @@ export const api = {
     if (!res.ok) throw new Error('Falha ao atualizar status de auditoria');
   },
 
+  async assessPolicyViolation(params: {
+    message_id?: string;
+    log_id?: string;
+    content: string;
+    user_email?: string;
+    user_name?: string;
+  }): Promise<{
+    log_id: string;
+    violation_detected: boolean;
+    severity: string;
+    policy_category: string;
+    ai_explanation: string;
+  }> {
+    const res = await fetch(`${API_BASE}/admin/assess-policy`, {
+      method: 'POST',
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(params),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Falha na avaliação do modelo via AI Gateway: ${errText}`);
+    }
+    return res.json();
+  },
+
   // Conversas
   async listConversations(query?: string): Promise<Conversation[]> {
     const url = query ? `${API_BASE}/conversations?q=${encodeURIComponent(query)}` : `${API_BASE}/conversations`;

@@ -84,6 +84,7 @@ impl AiOrchestrator {
             &memory_texts,
             active_project_context.as_deref(),
             Some(&settings.custom_instructions),
+            Some(&settings),
         );
 
         let mut messages = vec![ChatMessage {

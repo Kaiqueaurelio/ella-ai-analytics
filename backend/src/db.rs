@@ -92,6 +92,7 @@ impl Database {
                 flag_reason TEXT NOT NULL,
                 severity TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
+                ai_assessment TEXT,
                 created_at TEXT NOT NULL
             );
 
@@ -111,6 +112,11 @@ impl Database {
 
         // Garante que a coluna role exista se a tabela já tiver sido criada antes
         let _ = sqlx::query("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+            .execute(&self.pool)
+            .await;
+
+        // Garante que a coluna ai_assessment exista se a tabela audit_logs já existir
+        let _ = sqlx::query("ALTER TABLE audit_logs ADD COLUMN ai_assessment TEXT")
             .execute(&self.pool)
             .await;
 
@@ -311,6 +317,7 @@ impl Database {
                 flag_reason: reason.to_string(),
                 severity: severity.to_string(),
                 status: "pending".to_string(),
+                ai_assessment: None,
                 created_at: now,
             }));
         }
@@ -337,6 +344,65 @@ impl Database {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    pub async fn save_audit_assessment(
+        &self,
+        log_id: &str,
+        assessment: &str,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE audit_logs SET ai_assessment = ? WHERE id = ?")
+            .bind(assessment)
+            .bind(log_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn insert_custom_audit_log(
+        &self,
+        user_email: Option<&str>,
+        user_name: Option<&str>,
+        content: &str,
+        flag_reason: &str,
+        severity: &str,
+        status: &str,
+        ai_assessment: Option<&str>,
+    ) -> Result<AuditLog, sqlx::Error> {
+        let id = Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+
+        sqlx::query(
+            r#"
+            INSERT INTO audit_logs (id, user_id, user_email, user_name, conversation_id, content, flag_reason, severity, status, ai_assessment, created_at)
+            VALUES (?, NULL, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
+            "#,
+        )
+        .bind(&id)
+        .bind(user_email)
+        .bind(user_name)
+        .bind(content)
+        .bind(flag_reason)
+        .bind(severity)
+        .bind(status)
+        .bind(ai_assessment)
+        .bind(&now)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(AuditLog {
+            id,
+            user_id: None,
+            user_email: user_email.map(|s| s.to_string()),
+            user_name: user_name.map(|s| s.to_string()),
+            conversation_id: None,
+            content: content.to_string(),
+            flag_reason: flag_reason.to_string(),
+            severity: severity.to_string(),
+            status: status.to_string(),
+            ai_assessment: ai_assessment.map(|s| s.to_string()),
+            created_at: now,
+        })
     }
 
     // --- Conversations ---

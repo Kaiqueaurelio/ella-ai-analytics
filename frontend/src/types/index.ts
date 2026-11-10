@@ -23,7 +23,24 @@ export interface AuditLog {
   flag_reason: string;
   severity: 'low' | 'medium' | 'high';
   status: 'pending' | 'reviewed' | 'dismissed';
+  ai_assessment?: string;
   created_at: string;
+}
+
+export interface AssessPolicyRequest {
+  message_id?: string;
+  log_id?: string;
+  content: string;
+  user_email?: string;
+  user_name?: string;
+}
+
+export interface AssessPolicyResponse {
+  log_id: string;
+  violation_detected: boolean;
+  severity: string;
+  policy_category: string;
+  ai_explanation: string;
 }
 
 export interface AttachmentInfo {
@@ -91,11 +108,12 @@ export interface AppSettings {
   custom_instructions: string;
   theme: string;
   memory_enabled: boolean;
-  tone_style: string;
-  cordiality: string;
+  warmth: string;
   enthusiasm: string;
   emoji_usage: string;
-  visual_responses: string;
   titles_and_lists: string;
+  tone_style: string;
+  cordiality: string;
+  visual_responses: string;
   code_review_mode: boolean;
 }

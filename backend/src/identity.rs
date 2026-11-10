@@ -28,8 +28,23 @@ pub fn build_system_prompt_with_context(
     memories: &[String],
     active_project: Option<&str>,
     user_custom_instructions: Option<&str>,
+    settings: Option<&crate::models::AppSettings>,
 ) -> String {
     let mut prompt = ELLA_SYSTEM_PROMPT.to_string();
+
+    if let Some(s) = settings {
+        prompt.push_str("\n\nDIRETRIZES DE ESTILO, TOM E PERSONALIZAÇÃO ATIVAS:");
+        prompt.push_str(&format!("\n- Calor/Acolhimento: {}", s.warmth));
+        prompt.push_str(&format!("\n- Entusiasmo: {}", s.enthusiasm));
+        prompt.push_str(&format!("\n- Uso de Emojis: {}", s.emoji_usage));
+        prompt.push_str(&format!("\n- Títulos e Listas: {}", s.titles_and_lists));
+        prompt.push_str(&format!("\n- Tom Geral: {}", s.tone_style));
+        prompt.push_str(&format!("\n- Cordialidade: {}", s.cordiality));
+        prompt.push_str(&format!("\n- Respostas Visuais: {}", s.visual_responses));
+        if !s.memory_enabled {
+            prompt.push_str("\n- Observação: A retenção de memória pessoal está desativada pelo usuário.");
+        }
+    }
 
     if let Some(instructions) = user_custom_instructions {
         if !instructions.trim().is_empty() {

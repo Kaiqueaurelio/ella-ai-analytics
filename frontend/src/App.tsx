@@ -36,6 +36,7 @@ export const App: React.FC = () => {
     custom_instructions: '',
     theme: 'dark',
     memory_enabled: true,
+    warmth: 'Acolhedor',
     tone_style: 'Amigável',
     cordiality: 'Padrão',
     enthusiasm: 'Padrão',

@@ -65,7 +65,26 @@ pub struct AuditLog {
     pub flag_reason: String,
     pub severity: String, // "low", "medium", "high"
     pub status: String,   // "pending", "reviewed", "dismissed"
+    pub ai_assessment: Option<String>, // Análise explicativa gerada pela IA
     pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AssessPolicyRequest {
+    pub message_id: Option<String>,
+    pub log_id: Option<String>,
+    pub content: String,
+    pub user_email: Option<String>,
+    pub user_name: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AssessPolicyResponse {
+    pub log_id: String,
+    pub violation_detected: bool,
+    pub severity: String,
+    pub policy_category: String,
+    pub ai_explanation: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -137,12 +156,13 @@ pub struct AppSettings {
     pub theme: String, // "dark" | "light" | "system"
     // Personalização do Assistente (Estilo ChatGPT)
     pub memory_enabled: bool,
+    pub warmth: String,          // "Padrão" | "Frio/Direto" | "Acolhedor" | "Muito Caloroso"
+    pub enthusiasm: String,      // "Padrão" | "Baixo" | "Moderado" | "Alto"
+    pub emoji_usage: String,     // "Padrão" | "Nenhum" | "Moderado" | "Frequente"
+    pub titles_and_lists: String,// "Padrão" | "Mais listas" | "Apenas parágrafos" | "Mínimo de formatação"
     pub tone_style: String,      // "Amigável" | "Profissional" | "Objetivo" | "Descontraído"
     pub cordiality: String,      // "Padrão" | "Formal" | "Casual"
-    pub enthusiasm: String,      // "Padrão" | "Baixo" | "Alto"
-    pub emoji_usage: String,     // "Padrão" | "Muito" | "Nenhum"
     pub visual_responses: String,// "Padrão" | "Conciso" | "Detalhado"
-    pub titles_and_lists: String,// "Padrão" | "Mais listas" | "Apenas parágrafos"
     pub code_review_mode: bool,  // Revisão técnica de código
 }
 
@@ -155,12 +175,13 @@ impl Default for AppSettings {
             custom_instructions: String::new(),
             theme: "dark".to_string(),
             memory_enabled: true,
-            tone_style: "Amigável".to_string(),
-            cordiality: "Padrão".to_string(),
+            warmth: "Acolhedor".to_string(),
             enthusiasm: "Padrão".to_string(),
             emoji_usage: "Padrão".to_string(),
-            visual_responses: "Padrão".to_string(),
             titles_and_lists: "Padrão".to_string(),
+            tone_style: "Amigável".to_string(),
+            cordiality: "Padrão".to_string(),
+            visual_responses: "Padrão".to_string(),
             code_review_mode: true,
         }
     }

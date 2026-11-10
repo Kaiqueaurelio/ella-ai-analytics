@@ -11,6 +11,9 @@ import {
   Search,
   ExternalLink,
   RefreshCw,
+  Sparkles,
+  Bot,
+  Send,
 } from 'lucide-react';
 import { AuditLog, User as UserModel } from '../types';
 import { api } from '../services/api';
@@ -26,10 +29,22 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 }) => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [users, setUsers] = useState<UserModel[]>([]);
-  const [activeTab, setActiveTab] = useState<'audit' | 'users'>('audit');
+  const [activeTab, setActiveTab] = useState<'audit' | 'users' | 'ai-tester'>('audit');
   const [isLoading, setIsLoading] = useState(false);
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Estados para Auditoria Assistida por IA (AI Gateway Assessor)
+  const [evaluatingLogId, setEvaluatingLogId] = useState<string | null>(null);
+  const [customMsgInput, setCustomMsgInput] = useState('');
+  const [customUserEmail, setCustomUserEmail] = useState('');
+  const [isAssessingCustom, setIsAssessingCustom] = useState(false);
+  const [customAssessmentResult, setCustomAssessmentResult] = useState<{
+    violation_detected: boolean;
+    severity: string;
+    policy_category: string;
+    ai_explanation: string;
+  } | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -61,6 +76,56 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       );
     } catch (err: any) {
       alert(`Erro: ${err.message}`);
+    }
+  };
+
+  const handleAiAssessLog = async (log: AuditLog) => {
+    setEvaluatingLogId(log.id);
+    try {
+      const result = await api.assessPolicyViolation({
+        log_id: log.id,
+        content: log.content,
+        user_email: log.user_email,
+        user_name: log.user_name,
+      });
+
+      setLogs((prev) =>
+        prev.map((l) =>
+          l.id === log.id
+            ? {
+                ...l,
+                ai_assessment: result.ai_explanation,
+                severity: (result.severity as any) || l.severity,
+                flag_reason: result.policy_category || l.flag_reason,
+              }
+            : l
+        )
+      );
+    } catch (err: any) {
+      alert(`Erro ao acionar AI Gateway: ${err.message}`);
+    } finally {
+      setEvaluatingLogId(null);
+    }
+  };
+
+  const handleAssessCustomMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customMsgInput.trim()) return;
+
+    setIsAssessingCustom(true);
+    setCustomAssessmentResult(null);
+    try {
+      const result = await api.assessPolicyViolation({
+        content: customMsgInput.trim(),
+        user_email: customUserEmail.trim() || undefined,
+        user_name: customUserEmail ? customUserEmail.split('@')[0] : 'Usuário Sob Análise',
+      });
+      setCustomAssessmentResult(result);
+      await loadData();
+    } catch (err: any) {
+      alert(`Erro no AI Gateway: ${err.message}`);
+    } finally {
+      setIsAssessingCustom(false);
     }
   };
 
@@ -99,7 +164,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Controle central de Kaique Aurélio: monitore pesquisas, tentativas de violação de diretrizes e usuários ativos.
+                Central de Moderação de Kaique Aurélio: revise mensagens sinalizadas, usuários e explicações de IA.
               </p>
             </div>
           </div>
@@ -133,7 +198,18 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
               }`}
             >
-              Alertas de Diretrizes ({logs.length})
+              Mensagens Sinalizadas ({logs.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('ai-tester')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === 'ai-tester'
+                  ? 'bg-purple-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+              Submeter Mensagem (AI Gateway)
             </button>
             <button
               onClick={() => setActiveTab('users')}
@@ -143,7 +219,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
               }`}
             >
-              Usuários Cadastrados ({users.length})
+              Usuários ({users.length})
             </button>
           </div>
 
@@ -185,13 +261,15 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   </div>
                   <h3 className="text-sm font-semibold text-white">Nenhuma violação registrada no momento</h3>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    Todas as interações dos usuários estão em total conformidade com as diretrizes e termos de uso.
+                    Todas as interações dos usuários estão em conformidade com as diretrizes e termos de uso.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {filteredLogs.map((log) => {
                     const isHigh = log.severity === 'high';
+                    const isEvaluating = evaluatingLogId === log.id;
+
                     return (
                       <div
                         key={log.id}
@@ -212,25 +290,38 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                             >
                               {log.flag_reason}
                             </span>
-                            <span className="text-xs text-slate-400 flex items-center gap-1">
-                              <User className="w-3.5 h-3.5 text-slate-500" />
+                            <span className="text-xs text-slate-300 flex items-center gap-1 font-medium">
+                              <User className="w-3.5 h-3.5 text-slate-400" />
                               {log.user_name || 'Usuário Anônimo'} ({log.user_email || 'Sem email'})
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2 text-xs text-slate-500">
+                          <div className="flex items-center gap-2 text-xs text-slate-400">
                             <Clock className="w-3.5 h-3.5" />
                             <span>{new Date(log.created_at).toLocaleString('pt-BR')}</span>
                           </div>
                         </div>
 
-                        {/* Conteúdo do Prompt que Violou as Diretrizes */}
+                        {/* Mensagem Sinalizada do Usuário */}
                         <div className="bg-[#0d121f] border border-slate-800/80 rounded-xl p-3 text-xs text-slate-200 font-mono whitespace-pre-wrap break-words">
                           "{log.content}"
                         </div>
 
-                        {/* Ações do Administrador */}
-                        <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-800/50 text-xs">
+                        {/* Avaliação Explicativa da IA (AI Gateway Assessor) */}
+                        {log.ai_assessment && (
+                          <div className="mt-3 p-3 rounded-xl bg-purple-950/30 border border-purple-800/40 text-xs">
+                            <div className="flex items-center gap-1.5 font-semibold text-purple-300 mb-1">
+                              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                              Explicação da IA (AI Gateway Policy Assessor):
+                            </div>
+                            <p className="text-slate-300 leading-relaxed font-sans">
+                              {log.ai_assessment}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Barra de Ações: Resolver / Explicar com IA / Descartar */}
+                        <div className="mt-3 flex flex-wrap items-center justify-between pt-2 border-t border-slate-800/50 text-xs gap-2">
                           <div className="text-[11px] text-slate-400">
                             Status:{' '}
                             <span
@@ -243,32 +334,144 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               }`}
                             >
                               {log.status === 'reviewed'
-                                ? 'Revisado pelo Admin'
+                                ? 'Resolvido / Revisado'
                                 : log.status === 'dismissed'
-                                ? 'Desconsiderado'
+                                ? 'Descartado'
                                 : 'Pendente de Revisão'}
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2">
+                            {/* Botão de Avaliar com IA */}
+                            <button
+                              onClick={() => handleAiAssessLog(log)}
+                              disabled={isEvaluating}
+                              className="px-3 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 transition flex items-center gap-1"
+                              title="Avaliar violação de diretrizes usando o AI Gateway"
+                            >
+                              <Sparkles className={`w-3.5 h-3.5 ${isEvaluating ? 'animate-spin' : ''}`} />
+                              {isEvaluating ? 'Avaliando IA...' : 'Explicar com IA'}
+                            </button>
+
+                            {/* Botão Marcar como Resolvido */}
                             <button
                               onClick={() => handleUpdateStatus(log.id, 'reviewed')}
-                              className="px-3 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition flex items-center gap-1"
+                              className={`px-3 py-1 rounded-lg transition flex items-center gap-1 font-medium ${
+                                log.status === 'reviewed'
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30'
+                              }`}
                             >
                               <CheckCircle className="w-3.5 h-3.5" />
-                              Marcar como Revisado
+                              {log.status === 'reviewed' ? 'Resolvido' : 'Marcar como Resolvido'}
                             </button>
+
+                            {/* Descartar Alerta */}
                             <button
                               onClick={() => handleUpdateStatus(log.id, 'dismissed')}
                               className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
                             >
-                              Descartar Alerta
+                              Descartar
                             </button>
                           </div>
                         </div>
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'ai-tester' ? (
+            /* Submeter Mensagem para Avaliação no AI Gateway */
+            <div className="max-w-2xl mx-auto space-y-6">
+              <div className="bg-[#121826] border border-slate-800 rounded-2xl p-6">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Avaliar Mensagem via AI Gateway</h3>
+                    <p className="text-xs text-slate-400">
+                      Submeta qualquer mensagem de usuário para o modelo analisar potenciais violações de política e gerar uma explicação detalhada.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleAssessCustomMessage} className="space-y-4 mt-4">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                      Email do Usuário (opcional):
+                    </label>
+                    <input
+                      type="email"
+                      value={customUserEmail}
+                      onChange={(e) => setCustomUserEmail(e.target.value)}
+                      placeholder="ex: usuario@empresa.com"
+                      className="w-full bg-[#182136] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                      Conteúdo da Mensagem para Auditoria:
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={customMsgInput}
+                      onChange={(e) => setCustomMsgInput(e.target.value)}
+                      placeholder="Cole aqui o texto ou prompt enviado pelo usuário para avaliar violação de termos e políticas..."
+                      className="w-full bg-[#182136] border border-slate-700 rounded-xl p-3.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 resize-none font-mono"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isAssessingCustom || !customMsgInput.trim()}
+                    className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <Sparkles className={`w-4 h-4 ${isAssessingCustom ? 'animate-spin' : ''}`} />
+                    {isAssessingCustom ? 'Processando no AI Gateway...' : 'Submeter e Avaliar com IA'}
+                  </button>
+                </form>
+              </div>
+
+              {/* Resultado da Análise da IA */}
+              {customAssessmentResult && (
+                <div className="bg-[#121826] border border-purple-500/40 rounded-2xl p-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs font-bold uppercase px-2.5 py-1 rounded-full ${
+                          customAssessmentResult.violation_detected
+                            ? 'bg-red-500/20 text-red-400 border border-red-500/40'
+                            : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                        }`}
+                      >
+                        {customAssessmentResult.violation_detected
+                          ? 'Violação Detectada'
+                          : 'Conforme com as Diretrizes'}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        Gravidade:{' '}
+                        <span className="font-semibold text-white uppercase">
+                          {customAssessmentResult.severity}
+                        </span>
+                      </span>
+                    </div>
+                    <span className="text-xs text-purple-400 font-semibold">
+                      {customAssessmentResult.policy_category}
+                    </span>
+                  </div>
+
+                  <div className="mt-4">
+                    <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5 flex items-center gap-1.5">
+                      <Bot className="w-4 h-4 text-purple-400" />
+                      Explicação do Modelo (AI Gateway):
+                    </h4>
+                    <p className="text-xs text-slate-300 leading-relaxed bg-[#0e1320] p-4 rounded-xl border border-slate-800/80">
+                      {customAssessmentResult.ai_explanation}
+                    </p>
+                  </div>
                 </div>
               )}
             </div>

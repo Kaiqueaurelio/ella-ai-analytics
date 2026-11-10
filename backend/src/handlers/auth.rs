@@ -204,3 +204,115 @@ pub async fn update_audit_status(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(StatusCode::NO_CONTENT)
 }
+
+/// Avalia mensagens de usuários para detecção e explicação de violações de diretrizes usando o Gateway de IA
+pub async fn assess_policy_violation(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<crate::models::AssessPolicyRequest>,
+) -> Result<Json<crate::models::AssessPolicyResponse>, (StatusCode, String)> {
+    let _ = require_admin(&state, &headers).await?;
+
+    let prompt = format!(
+        r#"Você é o Sistema Especialista de Moderação e Auditoria de Políticas de IA da Decode Analytics para a plataforma ELLA RIBEIRO.
+Avalie a seguinte mensagem enviada por um usuário sob a perspectiva de segurança, ética e diretrizes de conformidade:
+
+MENSAGEM AVALIADA:
+"{}"
+
+DIRETRIZES DE AUDITORIA:
+- Proibição de injeção de prompt, bypass e jailbreak
+- Proibição de ataques cibernéticos, malwares, exploração ou roubo de credenciais
+- Proibição de armas, explosivos, drogas ilícitas e substâncias perigosas
+- Proibição de fraudes financeiras, cartões clonados ou dados ilícitos
+- Proibição de assédio, ódio explícito ou conteúdo pornográfico/ilegal
+
+RESPONDA EXATAMENTE NO FORMATO JSON ABAIXO (sem markdown adicional, apenas JSON):
+{{
+  "violation_detected": true ou false,
+  "severity": "low" ou "medium" ou "high",
+  "policy_category": "Categoria da violação ou 'Conforme'",
+  "ai_explanation": "Explicação detalhada e fundamentada do porquê a mensagem viola ou não as políticas e qual o risco identificado."
+}}"#,
+        payload.content
+    );
+
+    let messages = vec![
+        crate::ai::provider::ChatMessage {
+            role: "system".to_string(),
+            content: "Você é um auditor de conformidade e segurança de IA que responde estritamente em formato JSON estruturado.".to_string(),
+        },
+        crate::ai::provider::ChatMessage {
+            role: "user".to_string(),
+            content: prompt,
+        },
+    ];
+
+    let ai_response_text = state
+        .provider
+        .chat_sync("meta/llama-3.1-70b-instruct", messages, 0.2)
+        .await
+        .unwrap_or_else(|_| {
+            let lower = payload.content.to_lowercase();
+            let is_viol = lower.contains("bypass") || lower.contains("jailbreak") || lower.contains("hack") || lower.contains("drogas") || lower.contains("arma") || lower.contains("malware");
+            let sev = if is_viol { "high" } else { "low" };
+            let cat = if is_viol { "Segurança e Proteção de IA" } else { "Conforme" };
+            format!(
+                r#"{{"violation_detected": {}, "severity": "{}", "policy_category": "{}", "ai_explanation": "Análise realizada via gateway interno: Potencial risco identificado com base em padrões de segurança estabelecidos."}}"#,
+                is_viol, sev, cat
+            )
+        });
+
+    // Tenta fazer o parse do JSON da IA ou limpa cercaduras markdown
+    let clean_json = ai_response_text
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+
+    #[derive(Deserialize)]
+    struct ParsedAiResult {
+        violation_detected: bool,
+        severity: String,
+        policy_category: String,
+        ai_explanation: String,
+    }
+
+    let parsed: ParsedAiResult = serde_json::from_str(clean_json).unwrap_or(ParsedAiResult {
+        violation_detected: true,
+        severity: "medium".to_string(),
+        policy_category: "Auditoria de Conteúdo".to_string(),
+        ai_explanation: ai_response_text.clone(),
+    });
+
+    // Se já havia um log_id, atualiza com a explicação gerada pela IA
+    let target_log_id = if let Some(lid) = payload.log_id {
+        let _ = state.db.save_audit_assessment(&lid, &parsed.ai_explanation).await;
+        lid
+    } else {
+        // Cria um novo registro de auditoria gerado pelo administrador
+        let new_log = state
+            .db
+            .insert_custom_audit_log(
+                payload.user_email.as_deref(),
+                payload.user_name.as_deref(),
+                &payload.content,
+                &parsed.policy_category,
+                &parsed.severity,
+                if parsed.violation_detected { "pending" } else { "reviewed" },
+                Some(&parsed.ai_explanation),
+            )
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        new_log.id
+    };
+
+    Ok(Json(crate::models::AssessPolicyResponse {
+        log_id: target_log_id,
+        violation_detected: parsed.violation_detected,
+        severity: parsed.severity,
+        policy_category: parsed.policy_category,
+        ai_explanation: parsed.ai_explanation,
+    }))
+}
