@@ -227,7 +227,7 @@ export const App: React.FC = () => {
   const activeProject = projects.find((p) => p.id === activeProjectId);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0f19] text-slate-100 font-sans">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0d0f12] text-slate-100 font-sans">
       <Sidebar
         conversations={conversations}
         activeConversationId={activeConversationId}
