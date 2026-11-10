@@ -9,20 +9,15 @@ import {
   FileText,
   Lightbulb,
   GraduationCap,
-  Bot,
-  User,
   Paperclip,
+  User,
 } from 'lucide-react';
-import { Message, ModelInfo, AttachmentInfo } from '../types';
-import { ModelSelector } from './ModelSelector';
+import { Message, AttachmentInfo } from '../types';
 
 interface ChatAreaProps {
   messages: Message[];
   streamingToken: string;
   isStreaming: boolean;
-  models: ModelInfo[];
-  selectedModel: string;
-  onSelectModel: (id: string) => void;
   onQuickPrompt: (prompt: string) => void;
   activeProjectName?: string;
 }
@@ -31,9 +26,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   messages,
   streamingToken,
   isStreaming,
-  models,
-  selectedModel,
-  onSelectModel,
   onQuickPrompt,
   activeProjectName,
 }) => {
@@ -54,7 +46,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[#0b0f19] overflow-hidden">
-      {/* Barra Superior */}
+      {/* Barra Superior Discreta (Estilo ChatGPT - Sem expor modelo técnico) */}
       <header className="h-14 border-b border-slate-800/80 px-6 flex items-center justify-between bg-[#0e1320]/80 backdrop-blur-md z-10">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
@@ -66,18 +58,18 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           </div>
 
           {activeProjectName && (
-            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] bg-brand-950 text-brand-300 border border-brand-800/60 px-2 py-0.5 rounded-full">
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] bg-brand-950 text-brand-300 border border-brand-800/60 px-2.5 py-0.5 rounded-full font-medium">
               📁 Projeto: {activeProjectName}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <ModelSelector
-            models={models}
-            selectedModel={selectedModel}
-            onSelectModel={onSelectModel}
-          />
+        {/* Emblema de Inteligência Oficial (Sem nomes de LLMs externos) */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 py-1 px-3 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300">
+            <Sparkles className="w-3.5 h-3.5 text-brand-400" />
+            <span className="font-medium">Ella Inteligência</span>
+          </div>
         </div>
       </header>
 
@@ -116,7 +108,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               >
                 <div className="flex items-center gap-2.5 text-brand-400 text-xs font-semibold mb-1">
                   <Code2 className="w-4 h-4 text-brand-400 group-hover:scale-110 transition" />
-                  Programação & Rust
+                  Programação & Arquitetura
                 </div>
                 <div className="text-xs text-slate-400 line-clamp-2">
                   Construir sistemas performáticos, APIs com Axum, depurar erros ou arquiteturas.
@@ -223,7 +215,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       </div>
                     )}
 
-                    {/* Anexos se houver */}
+                    {/* Anexos */}
                     {attachments.length > 0 && (
                       <div className="mb-2 flex flex-wrap gap-1.5">
                         {attachments.map((att, i) => (

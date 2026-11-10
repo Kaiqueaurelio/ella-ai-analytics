@@ -1,11 +1,11 @@
 import {
   AppSettings,
   AttachmentInfo,
+  AuditLog,
   AuthResponse,
   Conversation,
   ConversationDetail,
   Memory,
-  ModelInfo,
   Project,
   User,
 } from '../types';
@@ -68,6 +68,32 @@ export const api = {
     }
   },
 
+  // Painel de Moderação e Auditoria (Admin Exclusivo)
+  async listAuditLogs(): Promise<AuditLog[]> {
+    const res = await fetch(`${API_BASE}/admin/audit-logs`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error('Falha ao carregar registros de auditoria');
+    return res.json();
+  },
+
+  async listAllUsers(): Promise<User[]> {
+    const res = await fetch(`${API_BASE}/admin/users`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error('Falha ao listar usuários');
+    return res.json();
+  },
+
+  async updateAuditStatus(id: string, status: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/admin/audit-logs/${id}/status`, {
+      method: 'PATCH',
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) throw new Error('Falha ao atualizar status de auditoria');
+  },
+
   // Conversas
   async listConversations(query?: string): Promise<Conversation[]> {
     const url = query ? `${API_BASE}/conversations?q=${encodeURIComponent(query)}` : `${API_BASE}/conversations`;
@@ -82,11 +108,11 @@ export const api = {
     return res.json();
   },
 
-  async createConversation(title?: string, model?: string): Promise<Conversation> {
+  async createConversation(title?: string): Promise<Conversation> {
     const res = await fetch(`${API_BASE}/conversations`, {
       method: 'POST',
       headers: getHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ title, model }),
+      body: JSON.stringify({ title }),
     });
     if (!res.ok) throw new Error('Falha ao criar conversa');
     return res.json();
@@ -109,12 +135,11 @@ export const api = {
     if (!res.ok) throw new Error('Falha ao excluir conversa');
   },
 
-  // Streaming de Chat
+  // Streaming de Chat (sem exposição de modelo ao usuário)
   async sendMessageStream(
     params: {
       conversation_id?: string;
       content: string;
-      model?: string;
       attachments?: AttachmentInfo[];
       project_id?: string;
     },
@@ -183,13 +208,6 @@ export const api = {
     } catch (err: any) {
       onError(err.message || 'Falha na comunicação de streaming');
     }
-  },
-
-  // Modelos
-  async listModels(): Promise<ModelInfo[]> {
-    const res = await fetch(`${API_BASE}/models`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Falha ao carregar modelos');
-    return res.json();
   },
 
   // Memórias

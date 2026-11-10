@@ -6,6 +6,7 @@ import { ProjectsModal } from './components/ProjectsModal';
 import { MemoryModal } from './components/MemoryModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
+import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { api } from './services/api';
 import {
   AppSettings,
@@ -13,7 +14,6 @@ import {
   Conversation,
   Memory,
   Message,
-  ModelInfo,
   Project,
   User,
 } from './types';
@@ -22,8 +22,6 @@ export const App: React.FC = () => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [models, setModels] = useState<ModelInfo[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>('meta/llama-3.1-70b-instruct');
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
@@ -37,6 +35,14 @@ export const App: React.FC = () => {
     temperature: 0.7,
     custom_instructions: '',
     theme: 'dark',
+    memory_enabled: true,
+    tone_style: 'Amigável',
+    cordiality: 'Padrão',
+    enthusiasm: 'Padrão',
+    emoji_usage: 'Padrão',
+    visual_responses: 'Padrão',
+    titles_and_lists: 'Padrão',
+    code_review_mode: true,
   });
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +54,7 @@ export const App: React.FC = () => {
   const [isMemoriesOpen, setIsMemoriesOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
 
   // Carregamento inicial
   useEffect(() => {
@@ -66,10 +73,9 @@ export const App: React.FC = () => {
         }
       }
 
-      const [user, convs, mods, projs, mems, sett] = await Promise.all([
+      const [user, convs, projs, mems, sett] = await Promise.all([
         api.getCurrentUser(),
         api.listConversations(),
-        api.listModels(),
         api.listProjects(),
         api.listMemories(),
         api.getSettings(),
@@ -78,26 +84,25 @@ export const App: React.FC = () => {
       if (user) {
         setCurrentUser(user);
       } else if (!savedUserStr) {
-        // Usuário padrão Kaique Aurélio (Decode Analytics)
-        setCurrentUser({
-          id: 'user-kaique-decode',
+        // Inicializa com a conta de Administrador Kaique Aurélio (Decode Analytics)
+        const defaultAdmin: User = {
+          id: 'user-kaique-admin',
           email: 'kaique@decodeanalytics.com',
           name: 'Kaique Aurélio',
           avatar_url:
             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256',
           provider: 'local',
+          role: 'admin',
           created_at: new Date().toISOString(),
-        });
+        };
+        setCurrentUser(defaultAdmin);
+        localStorage.setItem('ella_user', JSON.stringify(defaultAdmin));
       }
 
       setConversations(convs);
-      setModels(mods);
       setProjects(projs);
       setMemories(mems);
       setSettings(sett);
-      if (sett.default_model) {
-        setSelectedModel(sett.default_model);
-      }
     } catch (err) {
       console.error('Falha ao carregar dados iniciais:', err);
     }
@@ -179,7 +184,6 @@ export const App: React.FC = () => {
       {
         conversation_id: activeConversationId || undefined,
         content,
-        model: selectedModel,
         attachments: attachments.length ? attachments : undefined,
         project_id: activeProjectId || undefined,
       },
@@ -228,6 +232,7 @@ export const App: React.FC = () => {
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenMemories={() => setIsMemoriesOpen(true)}
         onOpenProjects={() => setIsProjectsOpen(true)}
+        onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         currentUser={currentUser}
         onLogout={handleLogout}
@@ -243,9 +248,6 @@ export const App: React.FC = () => {
           messages={messages}
           streamingToken={streamingToken}
           isStreaming={isStreaming}
-          models={models}
-          selectedModel={selectedModel}
-          onSelectModel={setSelectedModel}
           onQuickPrompt={(prompt) => handleSendMessage(prompt, [])}
           activeProjectName={activeProject?.name}
         />
@@ -257,13 +259,20 @@ export const App: React.FC = () => {
         />
       </main>
 
-      {/* Modais do Sistema */}
+      {/* Painel Administrativo de Auditoria (Admin Exclusivo) */}
+      <AdminDashboardModal
+        isOpen={isAdminOpen}
+        onClose={() => setIsAdminOpen(false)}
+      />
+
+      {/* Modal de Autenticação Google & Apple */}
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onLoginSuccess={(user) => setCurrentUser(user)}
       />
 
+      {/* Modal de Projetos & Continuidade */}
       <ProjectsModal
         isOpen={isProjectsOpen}
         onClose={() => setIsProjectsOpen(false)}
@@ -274,6 +283,7 @@ export const App: React.FC = () => {
         }}
       />
 
+      {/* Modal de Memórias */}
       <MemoryModal
         isOpen={isMemoriesOpen}
         onClose={() => setIsMemoriesOpen(false)}
@@ -284,16 +294,15 @@ export const App: React.FC = () => {
         }}
       />
 
+      {/* Modal de Configurações e Personalização (Idêntico ao ChatGPT) */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        models={models}
         currentSettings={settings}
-        onSettingsUpdated={(newSettings) => {
-          setSettings(newSettings);
-          if (newSettings.default_model) {
-            setSelectedModel(newSettings.default_model);
-          }
+        onSettingsUpdated={(newSettings) => setSettings(newSettings)}
+        onOpenMemories={() => {
+          setIsSettingsOpen(false);
+          setIsMemoriesOpen(true);
         }}
       />
     </div>

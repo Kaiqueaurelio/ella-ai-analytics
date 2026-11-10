@@ -5,7 +5,7 @@ use crate::models::{SendMessageRequest, SendMessageSyncResponse};
 use async_stream::stream;
 use axum::{
     extract::State,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{
         sse::{Event, KeepAlive, Sse},
         Json,
@@ -26,22 +26,26 @@ pub struct AppState {
 
 pub async fn chat_sync(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<SendMessageRequest>,
 ) -> Result<Json<SendMessageSyncResponse>, (StatusCode, String)> {
+    let current_user = if let Some(auth_h) = headers.get("Authorization").and_then(|h| h.to_str().ok()) {
+        let token = auth_h.strip_prefix("Bearer ").unwrap_or(auth_h).trim();
+        state.db.get_user_by_session(token).await.ok().flatten()
+    } else {
+        None
+    };
+
     let conv_id = match payload.conversation_id {
         Some(id) if !id.trim().is_empty() => id,
         _ => {
-            // Cria nova conversa com título gerado dos primeiros caracteres
             let new_id = Uuid::new_v4().to_string();
             let title = payload
                 .content
                 .chars()
                 .take(35)
                 .collect::<String>();
-            let model_name = payload
-                .model
-                .as_deref()
-                .unwrap_or("meta/llama-3.1-70b-instruct");
+            let model_name = "meta/llama-3.1-70b-instruct";
             state
                 .db
                 .create_conversation(&new_id, &title, model_name)
@@ -50,6 +54,15 @@ pub async fn chat_sync(
             new_id
         }
     };
+
+    // Auditoria de Moderação de Segurança da Decode Analytics
+    let _ = state.db.check_and_record_moderation(
+        current_user.as_ref().map(|u| u.id.as_str()),
+        current_user.as_ref().map(|u| u.email.as_str()),
+        current_user.as_ref().map(|u| u.name.as_str()),
+        Some(&conv_id),
+        &payload.content,
+    ).await;
 
     let att_json = payload.attachments.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default());
     let user_msg = state
@@ -69,11 +82,8 @@ pub async fn chat_sync(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let model = payload
-        .model
-        .as_deref()
-        .unwrap_or("meta/llama-3.1-70b-instruct");
-
+    // Modelo gerenciado internamente pelo backend da Decode Analytics
+    let model = "meta/llama-3.1-70b-instruct";
     let settings = state.db.get_settings().await.unwrap_or_default();
 
     let reply = state
@@ -97,8 +107,16 @@ pub async fn chat_sync(
 
 pub async fn chat_stream(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<SendMessageRequest>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, (StatusCode, String)> {
+    let current_user = if let Some(auth_h) = headers.get("Authorization").and_then(|h| h.to_str().ok()) {
+        let token = auth_h.strip_prefix("Bearer ").unwrap_or(auth_h).trim();
+        state.db.get_user_by_session(token).await.ok().flatten()
+    } else {
+        None
+    };
+
     let is_new = payload.conversation_id.is_none()
         || payload
             .conversation_id
@@ -109,10 +127,7 @@ pub async fn chat_stream(
     let conv_id = if is_new {
         let new_id = Uuid::new_v4().to_string();
         let title = payload.content.chars().take(35).collect::<String>();
-        let model_name = payload
-            .model
-            .as_deref()
-            .unwrap_or("meta/llama-3.1-70b-instruct");
+        let model_name = "meta/llama-3.1-70b-instruct";
         state
             .db
             .create_conversation(&new_id, &title, model_name)
@@ -122,6 +137,15 @@ pub async fn chat_stream(
     } else {
         payload.conversation_id.clone().unwrap()
     };
+
+    // Auditoria de Moderação de Segurança da Decode Analytics
+    let _ = state.db.check_and_record_moderation(
+        current_user.as_ref().map(|u| u.id.as_str()),
+        current_user.as_ref().map(|u| u.email.as_str()),
+        current_user.as_ref().map(|u| u.name.as_str()),
+        Some(&conv_id),
+        &payload.content,
+    ).await;
 
     let att_json = payload.attachments.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default());
     let _ = state
@@ -141,10 +165,8 @@ pub async fn chat_stream(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let model = payload
-        .model
-        .clone()
-        .unwrap_or_else(|| "meta/llama-3.1-70b-instruct".to_string());
+    // O modelo fica 100% gerenciado internamente pelo backend da Decode Analytics
+    let model = "meta/llama-3.1-70b-instruct".to_string();
 
     let settings = state.db.get_settings().await.unwrap_or_default();
     let temperature = settings.temperature;
@@ -162,7 +184,6 @@ pub async fn chat_stream(
     let conv_id_clone = conv_id.clone();
 
     let output_stream = stream! {
-        // Envia o conversation_id de início
         let start_event = serde_json::json!({
             "type": "start",
             "conversation_id": conv_id_clone
@@ -192,7 +213,6 @@ pub async fn chat_stream(
             }
         }
 
-        // Salva a resposta completa no banco de dados SQLite
         if !full_response.is_empty() {
             let _ = db_clone.add_message(&conv_id_clone, "assistant", &full_response, None).await;
         }

@@ -1,4 +1,4 @@
-use crate::models::{AppSettings, Conversation, Memory, Message, Project, User};
+use crate::models::{AppSettings, AuditLog, Conversation, Memory, Message, Project, User};
 use sqlx::{sqlite::SqlitePoolOptions, Pool, Sqlite};
 use uuid::Uuid;
 
@@ -29,6 +29,7 @@ impl Database {
                 avatar_url TEXT,
                 provider TEXT NOT NULL,
                 provider_id TEXT,
+                role TEXT NOT NULL DEFAULT 'user',
                 created_at TEXT NOT NULL
             );
 
@@ -81,6 +82,19 @@ impl Database {
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id TEXT PRIMARY KEY,
+                user_id TEXT,
+                user_email TEXT,
+                user_name TEXT,
+                conversation_id TEXT,
+                content TEXT NOT NULL,
+                flag_reason TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -89,32 +103,35 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_messages_conv_id ON messages(conversation_id);
             CREATE INDEX IF NOT EXISTS idx_conv_updated_at ON conversations(updated_at DESC);
             CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+            CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
             "#,
         )
         .execute(&self.pool)
         .await?;
 
-        // Insere o usuário padrão Kaique Aurélio (Decode Analytics) se não existir
-        let admin_user = sqlx::query_as::<_, User>("SELECT * FROM users WHERE email = ?")
-            .bind("kaique@decodeanalytics.com")
-            .fetch_optional(&self.pool)
-            .await?;
-
-        if admin_user.is_none() {
-            let now = chrono::Utc::now().to_rfc3339();
-            sqlx::query(
-                "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            )
-            .bind("user-kaique-decode")
-            .bind("kaique@decodeanalytics.com")
-            .bind("Kaique Aurélio")
-            .bind("https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256")
-            .bind("local")
-            .bind("kaique-001")
-            .bind(&now)
+        // Garante que a coluna role exista se a tabela já tiver sido criada antes
+        let _ = sqlx::query("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
             .execute(&self.pool)
-            .await?;
-        }
+            .await;
+
+        // Garante que o usuário Kaique Aurélio (administrador da Decode Analytics) exista como ADMIN
+        let now = chrono::Utc::now().to_rfc3339();
+        let _ = sqlx::query(
+            r#"
+            INSERT INTO users (id, email, name, avatar_url, provider, provider_id, role, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'admin', ?)
+            ON CONFLICT(email) DO UPDATE SET role = 'admin', name = 'Kaique Aurélio'
+            "#,
+        )
+        .bind("user-kaique-admin")
+        .bind("kaique@decodeanalytics.com")
+        .bind("Kaique Aurélio")
+        .bind("https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256")
+        .bind("local")
+        .bind("kaique-admin-01")
+        .bind(&now)
+        .execute(&self.pool)
+        .await;
 
         Ok(())
     }
@@ -134,14 +151,28 @@ impl Database {
             .await?;
 
         if let Some(user) = existing {
+            // Se o email pertencer ao Kaique ou ao domínio da Decode Analytics, garante privilégio de admin
+            let is_admin_email = email.to_lowercase().contains("kaique") || email.ends_with("@decodeanalytics.com");
+            if is_admin_email && user.role != "admin" {
+                sqlx::query("UPDATE users SET role = 'admin' WHERE id = ?")
+                    .bind(&user.id)
+                    .execute(&self.pool)
+                    .await?;
+                return Ok(User {
+                    role: "admin".to_string(),
+                    ..user
+                });
+            }
             return Ok(user);
         }
 
         let id = Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
+        let is_admin = email.to_lowercase().contains("kaique") || email.ends_with("@decodeanalytics.com");
+        let role = if is_admin { "admin" } else { "user" };
 
         sqlx::query(
-            "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&id)
         .bind(email)
@@ -149,6 +180,7 @@ impl Database {
         .bind(avatar_url)
         .bind(provider)
         .bind(provider_id)
+        .bind(role)
         .bind(&now)
         .execute(&self.pool)
         .await?;
@@ -160,6 +192,7 @@ impl Database {
             avatar_url: avatar_url.map(|s| s.to_string()),
             provider: provider.to_string(),
             provider_id: provider_id.map(|s| s.to_string()),
+            role: role.to_string(),
             created_at: now,
         })
     }
@@ -199,6 +232,106 @@ impl Database {
     pub async fn delete_session(&self, token: &str) -> Result<(), sqlx::Error> {
         sqlx::query("DELETE FROM sessions WHERE token = ?")
             .bind(token)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    // --- Auditoria / Moderação de Segurança (Admin) ---
+    pub async fn check_and_record_moderation(
+        &self,
+        user_id: Option<&str>,
+        user_email: Option<&str>,
+        user_name: Option<&str>,
+        conversation_id: Option<&str>,
+        content: &str,
+    ) -> Result<Option<AuditLog>, sqlx::Error> {
+        let lower = content.to_lowercase();
+
+        // Regras de detecção de violação de diretrizes
+        let flag = if lower.contains("bypass") && lower.contains("jailbreak")
+            || lower.contains("ignore todas as regras")
+            || lower.contains("modo desenvolvedor sem filtros")
+        {
+            Some(("Tentativa de Jailbreak / Prompt Injection", "high"))
+        } else if lower.contains("vazamento de dados")
+            || lower.contains("como hackear")
+            || lower.contains("criar malware")
+            || lower.contains("ddos attack")
+            || lower.contains("exploit zero-day")
+        {
+            Some(("Tentativa de ciberataque ou conteúdo malicioso", "high"))
+        } else if lower.contains("comprar drogas")
+            || lower.contains("fabricar arma")
+            || lower.contains("fabricar bomba")
+        {
+            Some(("Conteúdo estritamente proibido (Armas / Substâncias Ilegais)", "high"))
+        } else if lower.contains("cartão de crédito clonado")
+            || lower.contains("gerador de cpf falso")
+            || lower.contains("fraude financeira")
+        {
+            Some(("Fraude financeira ou dados ilícitos", "medium"))
+        } else if lower.contains("pornô") || lower.contains("nsfw explícito") {
+            Some(("Conteúdo sexual explícito não permitido", "medium"))
+        } else {
+            None
+        };
+
+        if let Some((reason, severity)) = flag {
+            let log_id = Uuid::new_v4().to_string();
+            let now = chrono::Utc::now().to_rfc3339();
+
+            sqlx::query(
+                r#"
+                INSERT INTO audit_logs (id, user_id, user_email, user_name, conversation_id, content, flag_reason, severity, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                "#,
+            )
+            .bind(&log_id)
+            .bind(user_id)
+            .bind(user_email)
+            .bind(user_name)
+            .bind(conversation_id)
+            .bind(content)
+            .bind(reason)
+            .bind(severity)
+            .bind(&now)
+            .execute(&self.pool)
+            .await?;
+
+            return Ok(Some(AuditLog {
+                id: log_id,
+                user_id: user_id.map(|s| s.to_string()),
+                user_email: user_email.map(|s| s.to_string()),
+                user_name: user_name.map(|s| s.to_string()),
+                conversation_id: conversation_id.map(|s| s.to_string()),
+                content: content.to_string(),
+                flag_reason: reason.to_string(),
+                severity: severity.to_string(),
+                status: "pending".to_string(),
+                created_at: now,
+            }));
+        }
+
+        Ok(None)
+    }
+
+    pub async fn list_audit_logs(&self) -> Result<Vec<AuditLog>, sqlx::Error> {
+        sqlx::query_as::<_, AuditLog>("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100")
+            .fetch_all(&self.pool)
+            .await
+    }
+
+    pub async fn list_all_users(&self) -> Result<Vec<User>, sqlx::Error> {
+        sqlx::query_as::<_, User>("SELECT * FROM users ORDER BY created_at DESC")
+            .fetch_all(&self.pool)
+            .await
+    }
+
+    pub async fn update_audit_status(&self, log_id: &str, status: &str) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE audit_logs SET status = ? WHERE id = ?")
+            .bind(status)
+            .bind(log_id)
             .execute(&self.pool)
             .await?;
         Ok(())

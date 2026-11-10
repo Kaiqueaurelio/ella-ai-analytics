@@ -12,7 +12,7 @@ import {
   FolderGit2,
   LogIn,
   LogOut,
-  User as UserIcon,
+  ShieldAlert,
 } from 'lucide-react';
 import { Conversation, Project, User } from '../types';
 
@@ -26,6 +26,7 @@ interface SidebarProps {
   onOpenSettings: () => void;
   onOpenMemories: () => void;
   onOpenProjects: () => void;
+  onOpenAdmin: () => void;
   onOpenAuth: () => void;
   currentUser: User | null;
   onLogout: () => void;
@@ -46,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onOpenMemories,
   onOpenProjects,
+  onOpenAdmin,
   onOpenAuth,
   currentUser,
   onLogout,
@@ -76,6 +78,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     e.stopPropagation();
     setEditingId(null);
   };
+
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.email.includes('kaique');
 
   return (
     <aside className="w-80 h-full bg-[#0f1422] border-r border-slate-800 flex flex-col select-none text-slate-300">
@@ -240,8 +244,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      {/* Rodapé: Ações e Perfil do Usuário */}
+      {/* Rodapé: Ações, Painel Admin e Perfil */}
       <div className="p-3 border-t border-slate-800/80 bg-[#0c101c] flex flex-col gap-1">
+        {/* Botão de Painel de Administração de Auditoria (Exclusivo para Kaique / Admin) */}
+        {isAdmin && (
+          <button
+            onClick={onOpenAdmin}
+            className="flex items-center gap-2.5 w-full py-2 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-xs text-amber-300 border border-amber-500/30 font-medium transition"
+          >
+            <ShieldAlert className="w-4 h-4 text-amber-400" />
+            <span>Auditoria & Moderação (Admin)</span>
+          </button>
+        )}
+
         <button
           onClick={onOpenMemories}
           className="flex items-center gap-2.5 w-full py-2 px-3 rounded-lg hover:bg-slate-900 text-xs text-slate-300 hover:text-white transition"
@@ -263,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="flex items-center gap-2.5 w-full py-2 px-3 rounded-lg hover:bg-slate-900 text-xs text-slate-300 hover:text-white transition"
         >
           <Settings className="w-4 h-4 text-slate-400" />
-          <span>Configurações & IA</span>
+          <span>Configurações & Ajustes</span>
         </button>
 
         {/* Card de Usuário / Login Google & Apple */}
@@ -283,8 +298,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                 )}
                 <div className="truncate">
-                  <div className="text-xs font-semibold text-white truncate flex items-center gap-1">
+                  <div className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
                     {currentUser.name}
+                    {isAdmin && (
+                      <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1 py-0.2 rounded font-bold">
+                        ADMIN
+                      </span>
+                    )}
                   </div>
                   <div className="text-[10px] text-slate-400 truncate">
                     {currentUser.email}

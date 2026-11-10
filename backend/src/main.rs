@@ -7,7 +7,7 @@ mod models;
 use ai::orchestrator::AiOrchestrator;
 use ai::provider::NvidiaNimProvider;
 use axum::{
-    routing::{delete, get, post},
+    routing::{delete, get, patch, post},
     Router,
 };
 use db::Database;
@@ -46,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let base_url = std::env::var("NVIDIA_BASE_URL")
         .unwrap_or_else(|_| "https://integrate.api.nvidia.com/v1".to_string());
 
-    println!("[IA] Provedor NVIDIA NIM configurado: {}", base_url);
+    println!("[IA] Provedor de IA configurado internamente: {}", base_url);
 
     let provider = NvidiaNimProvider::new(api_key, base_url);
     let orchestrator = Arc::new(AiOrchestrator::new(db.clone()));
@@ -70,6 +70,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/auth/me", get(handlers::auth::get_current_user))
         .route("/api/auth/logout", post(handlers::auth::logout))
         .route("/api/auth/config", get(handlers::auth::get_oauth_config))
+        // Rotas Administrativas (Auditoria e Moderação - Apenas Administrador)
+        .route("/api/admin/audit-logs", get(handlers::auth::list_audit_logs))
+        .route("/api/admin/users", get(handlers::auth::list_users))
+        .route("/api/admin/audit-logs/:id/status", patch(handlers::auth::update_audit_status))
         // Chat
         .route("/api/chat", post(handlers::chat::chat_stream))
         .route("/api/chat/sync", post(handlers::chat::chat_sync))
@@ -100,8 +104,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/projects/:id", delete(handlers::memories::delete_project))
         // Upload / Arquivos
         .route("/api/upload", post(handlers::files::upload_file))
-        // Modelos e Configurações
-        .route("/api/models", get(handlers::settings::list_models))
+        // Configurações
         .route(
             "/api/settings",
             get(handlers::settings::get_settings)

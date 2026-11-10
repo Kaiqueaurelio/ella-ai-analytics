@@ -4,12 +4,26 @@ export interface User {
   name: string;
   avatar_url?: string;
   provider: string; // 'google' | 'apple' | 'demo'
+  role: 'admin' | 'user';
   created_at: string;
 }
 
 export interface AuthResponse {
   token: string;
   user: User;
+}
+
+export interface AuditLog {
+  id: string;
+  user_id?: string;
+  user_email?: string;
+  user_name?: string;
+  conversation_id?: string;
+  content: string;
+  flag_reason: string;
+  severity: 'low' | 'medium' | 'high';
+  status: 'pending' | 'reviewed' | 'dismissed';
+  created_at: string;
 }
 
 export interface AttachmentInfo {
@@ -76,4 +90,12 @@ export interface AppSettings {
   temperature: number;
   custom_instructions: string;
   theme: string;
+  memory_enabled: boolean;
+  tone_style: string;
+  cordiality: string;
+  enthusiasm: string;
+  emoji_usage: string;
+  visual_responses: string;
+  titles_and_lists: string;
+  code_review_mode: boolean;
 }

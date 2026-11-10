@@ -6,8 +6,9 @@ pub struct User {
     pub email: String,
     pub name: String,
     pub avatar_url: Option<String>,
-    pub provider: String, // "google" | "apple" | "demo"
+    pub provider: String, // "google" | "apple" | "local"
     pub provider_id: Option<String>,
+    pub role: String, // "admin" | "user"
     pub created_at: String,
 }
 
@@ -50,6 +51,21 @@ pub struct Project {
     pub state: String,
     pub created_at: String,
     pub updated_at: String,
+}
+
+// Log de Moderação / Auditoria para o Administrador
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct AuditLog {
+    pub id: String,
+    pub user_id: Option<String>,
+    pub user_email: Option<String>,
+    pub user_name: Option<String>,
+    pub conversation_id: Option<String>,
+    pub content: String,
+    pub flag_reason: String,
+    pub severity: String, // "low", "medium", "high"
+    pub status: String,   // "pending", "reviewed", "dismissed"
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -111,13 +127,23 @@ pub struct ModelInfo {
     pub is_default: bool,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+// Configurações inspiradas na tela oficial de Personalização e Ajustes
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct AppSettings {
     pub user_name: String,
     pub default_model: String,
     pub temperature: f32,
     pub custom_instructions: String,
-    pub theme: String,
+    pub theme: String, // "dark" | "light" | "system"
+    // Personalização do Assistente (Estilo ChatGPT)
+    pub memory_enabled: bool,
+    pub tone_style: String,      // "Amigável" | "Profissional" | "Objetivo" | "Descontraído"
+    pub cordiality: String,      // "Padrão" | "Formal" | "Casual"
+    pub enthusiasm: String,      // "Padrão" | "Baixo" | "Alto"
+    pub emoji_usage: String,     // "Padrão" | "Muito" | "Nenhum"
+    pub visual_responses: String,// "Padrão" | "Conciso" | "Detalhado"
+    pub titles_and_lists: String,// "Padrão" | "Mais listas" | "Apenas parágrafos"
+    pub code_review_mode: bool,  // Revisão técnica de código
 }
 
 impl Default for AppSettings {
@@ -128,6 +154,14 @@ impl Default for AppSettings {
             temperature: 0.7,
             custom_instructions: String::new(),
             theme: "dark".to_string(),
+            memory_enabled: true,
+            tone_style: "Amigável".to_string(),
+            cordiality: "Padrão".to_string(),
+            enthusiasm: "Padrão".to_string(),
+            emoji_usage: "Padrão".to_string(),
+            visual_responses: "Padrão".to_string(),
+            titles_and_lists: "Padrão".to_string(),
+            code_review_mode: true,
         }
     }
 }
@@ -135,7 +169,7 @@ impl Default for AppSettings {
 // Modelos de Autenticação (Google, Apple e Sessão)
 #[derive(Debug, Deserialize)]
 pub struct SocialLoginRequest {
-    pub provider: String, // "google" | "apple"
+    pub provider: String, // "google" | "apple" | "demo"
     pub id_token: Option<String>,
     pub code: Option<String>,
     pub name: Option<String>,
