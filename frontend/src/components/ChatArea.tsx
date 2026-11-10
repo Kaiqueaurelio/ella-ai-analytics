@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -11,6 +11,11 @@ import {
   GraduationCap,
   Paperclip,
   User,
+  ThumbsUp,
+  ThumbsDown,
+  RotateCcw,
+  Volume2,
+  Globe,
 } from 'lucide-react';
 import { Message, AttachmentInfo } from '../types';
 
@@ -19,6 +24,7 @@ interface ChatAreaProps {
   streamingToken: string;
   isStreaming: boolean;
   onQuickPrompt: (prompt: string) => void;
+  onRegenerateLast?: () => void;
   activeProjectName?: string;
 }
 
@@ -27,10 +33,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   streamingToken,
   isStreaming,
   onQuickPrompt,
+  onRegenerateLast,
   activeProjectName,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [copiedIndex, setCopiedIndex] = React.useState<number | null>(null);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<Record<number, 'up' | 'down' | undefined>>({});
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -44,9 +52,26 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
+  const handleFeedback = (index: number, type: 'up' | 'down') => {
+    setFeedback((prev) => ({
+      ...prev,
+      [index]: prev[index] === type ? undefined : type,
+    }));
+  };
+
+  const handleReadAloud = (text: string) => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'pt-BR';
+      utterance.rate = 1.05;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-[#0b0f19] overflow-hidden">
-      {/* Barra Superior Discreta (Estilo ChatGPT - Sem expor modelo técnico) */}
+      {/* Barra Superior Discreta e Elegante (Estilo ChatGPT com Marca Decode Analytics) */}
       <header className="h-14 border-b border-slate-800/80 px-6 flex items-center justify-between bg-[#0e1320]/80 backdrop-blur-md z-10">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
@@ -64,7 +89,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           )}
         </div>
 
-        {/* Emblema de Inteligência Oficial (Sem nomes de LLMs externos) */}
+        {/* Emblema Sutil de Inteligência Ella */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 py-1 px-3 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300">
             <Sparkles className="w-3.5 h-3.5 text-brand-400" />
@@ -96,7 +121,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               documentos e desenvolver projetos.
             </p>
 
-            {/* Cards de Início Rápido */}
+            {/* Cards de Início Rápido (Inspirados nas Ações do ChatGPT) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-8 w-full">
               <button
                 onClick={() =>
@@ -192,36 +217,25 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   )}
 
                   <div
-                    className={`max-w-[85%] rounded-2xl p-4 text-sm leading-relaxed ${
+                    className={`max-w-[85%] rounded-3xl p-4 sm:p-5 text-sm leading-relaxed ${
                       isUser
-                        ? 'bg-brand-600 text-white shadow-lg shadow-brand-900/20'
-                        : 'bg-slate-900/90 border border-slate-800/90 text-slate-200 shadow-md'
+                        ? 'bg-[#1b2234] text-white shadow-lg border border-slate-700/60'
+                        : 'bg-transparent text-slate-100'
                     }`}
                   >
                     {!isUser && (
-                      <div className="flex items-center justify-between mb-1.5 text-xs text-brand-300 font-medium">
+                      <div className="flex items-center gap-2 mb-2 text-xs text-brand-300 font-semibold tracking-wide">
                         <span>Ella Ribeiro</span>
-                        <button
-                          onClick={() => handleCopy(msg.content, index)}
-                          className="text-slate-400 hover:text-white p-1 rounded transition"
-                          title="Copiar mensagem"
-                        >
-                          {copiedIndex === index ? (
-                            <Check className="w-3.5 h-3.5 text-green-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
                       </div>
                     )}
 
                     {/* Anexos */}
                     {attachments.length > 0 && (
-                      <div className="mb-2 flex flex-wrap gap-1.5">
+                      <div className="mb-3 flex flex-wrap gap-1.5">
                         {attachments.map((att, i) => (
                           <div
                             key={i}
-                            className="inline-flex items-center gap-1.5 text-[11px] bg-slate-950/40 border border-white/10 px-2 py-1 rounded-md"
+                            className="inline-flex items-center gap-1.5 text-[11px] bg-[#141b2c] border border-white/10 px-2.5 py-1 rounded-xl"
                           >
                             <Paperclip className="w-3 h-3 text-brand-300" />
                             <span className="font-mono">{att.filename}</span>
@@ -235,6 +249,51 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         {msg.content}
                       </ReactMarkdown>
                     </div>
+
+                    {/* Barra de Ações Rápidas Abaixo da Mensagem (Igual ao ChatGPT) */}
+                    {!isUser && (
+                      <div className="flex items-center gap-1 mt-3 pt-2 text-slate-500">
+                        <button
+                          onClick={() => handleCopy(msg.content, index)}
+                          className="p-1.5 hover:text-slate-200 rounded-lg hover:bg-slate-800 transition"
+                          title="Copiar resposta"
+                        >
+                          {copiedIndex === index ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => handleReadAloud(msg.content)}
+                          className="p-1.5 hover:text-slate-200 rounded-lg hover:bg-slate-800 transition"
+                          title="Ler em voz alta"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => handleFeedback(index, 'up')}
+                          className={`p-1.5 rounded-lg hover:bg-slate-800 transition ${
+                            feedback[index] === 'up' ? 'text-brand-400' : 'hover:text-slate-200'
+                          }`}
+                          title="Boa resposta"
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => handleFeedback(index, 'down')}
+                          className={`p-1.5 rounded-lg hover:bg-slate-800 transition ${
+                            feedback[index] === 'down' ? 'text-red-400' : 'hover:text-slate-200'
+                          }`}
+                          title="Resposta ruim"
+                        >
+                          <ThumbsDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {isUser && (
@@ -252,14 +311,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-md flex-shrink-0 mt-0.5 animate-pulse">
                   <img src="/logo.svg" alt="Ella" className="w-full h-full" />
                 </div>
-                <div className="max-w-[85%] rounded-2xl p-4 text-sm leading-relaxed bg-slate-900/90 border border-slate-800/90 text-slate-200 shadow-md">
-                  <div className="flex items-center gap-1.5 mb-1.5 text-xs text-brand-300 font-medium">
+                <div className="max-w-[85%] rounded-3xl p-4 sm:p-5 text-sm leading-relaxed text-slate-100">
+                  <div className="flex items-center gap-1.5 mb-2 text-xs text-brand-300 font-semibold">
                     <span>Ella Ribeiro</span>
                     <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-ping"></span>
                   </div>
                   <div className="prose prose-invert prose-sm max-w-none break-words">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {streamingToken || '...'}
+                      {streamingToken || 'Pensando...'}
                     </ReactMarkdown>
                   </div>
                 </div>

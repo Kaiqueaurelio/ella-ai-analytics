@@ -79,7 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setEditingId(null);
   };
 
-  const isAdmin = currentUser?.role === 'admin' || currentUser?.email.includes('kaique');
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.email === 'kcaiqueo@gmail.com' || currentUser?.email.includes('kaique');
 
   return (
     <aside className="w-80 h-full bg-[#0f1422] border-r border-slate-800 flex flex-col select-none text-slate-300">

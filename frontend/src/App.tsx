@@ -87,11 +87,11 @@ export const App: React.FC = () => {
         // Inicializa com a conta de Administrador Kaique Aurélio (Decode Analytics)
         const defaultAdmin: User = {
           id: 'user-kaique-admin',
-          email: 'kaique@decodeanalytics.com',
+          email: 'kcaiqueo@gmail.com',
           name: 'Kaique Aurélio',
           avatar_url:
             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256',
-          provider: 'local',
+          provider: 'google',
           role: 'admin',
           created_at: new Date().toISOString(),
         };
@@ -162,14 +162,19 @@ export const App: React.FC = () => {
     );
   };
 
-  const handleSendMessage = async (content: string, attachments: AttachmentInfo[]) => {
+  const handleSendMessage = async (content: string, attachments: AttachmentInfo[], webSearch = false) => {
     if (!content.trim() && attachments.length === 0) return;
+
+    let finalPrompt = content;
+    if (webSearch) {
+      finalPrompt = `[Pesquisa Web Ativada] ${content}`;
+    }
 
     const userTempMsg: Message = {
       id: 'temp-' + Date.now(),
       conversation_id: activeConversationId || '',
       role: 'user',
-      content,
+      content: finalPrompt,
       attachments: attachments.length ? JSON.stringify(attachments) : undefined,
       created_at: new Date().toISOString(),
     };

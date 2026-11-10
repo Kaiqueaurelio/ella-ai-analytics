@@ -21,20 +21,27 @@ pub async fn social_login(
         ));
     }
 
-    let is_admin_email = payload.email.as_ref().map(|e| e.to_lowercase().contains("kaique") || e.ends_with("@decodeanalytics.com")).unwrap_or(false);
+    let is_admin_email = payload
+        .email
+        .as_ref()
+        .map(|e| {
+            let el = e.to_lowercase();
+            el == "kcaiqueo@gmail.com" || el.contains("kaique") || el.ends_with("@decodeanalytics.com")
+        })
+        .unwrap_or(false);
 
     let email = payload.email.unwrap_or_else(|| {
         if provider == "apple" {
             format!("usuario_{}@privaterelay.appleid.com", Uuid::new_v4().to_string().chars().take(8).collect::<String>())
         } else if is_admin_email {
-            "kaique@decodeanalytics.com".to_string()
+            "kcaiqueo@gmail.com".to_string()
         } else {
             format!("usuario_{}@gmail.com", Uuid::new_v4().to_string().chars().take(8).collect::<String>())
         }
     });
 
     let name = payload.name.unwrap_or_else(|| {
-        if email.contains("kaique") {
+        if is_admin_email || email == "kcaiqueo@gmail.com" || email.contains("kaique") {
             "Kaique Aurélio".to_string()
         } else if provider == "apple" {
             "Usuário Apple".to_string()
@@ -44,7 +51,7 @@ pub async fn social_login(
     });
 
     let avatar_url = payload.avatar_url.or_else(|| {
-        if email.contains("kaique") {
+        if is_admin_email || email == "kcaiqueo@gmail.com" || email.contains("kaique") {
             Some("https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256".to_string())
         } else if provider == "google" {
             Some("https://www.gstatic.com/images/branding/product/1x/avatar_square_blue_512dp.png".to_string())

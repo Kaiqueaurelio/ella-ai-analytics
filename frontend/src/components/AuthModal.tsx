@@ -24,18 +24,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       let payload: any = { provider };
 
       if (provider === 'google') {
-        payload.email = 'kaique.google@decodeanalytics.com';
-        payload.name = 'Kaique Aurélio (Google)';
+        payload.email = 'kcaiqueo@gmail.com';
+        payload.name = 'Kaique Aurélio';
         payload.avatar_url =
           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256';
       } else if (provider === 'apple') {
-        payload.email = 'kaique.apple@privaterelay.appleid.com';
-        payload.name = 'Kaique Aurélio (Apple)';
+        payload.email = 'kcaiqueo@gmail.com';
+        payload.name = 'Kaique Aurélio';
         payload.avatar_url =
-          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=256';
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256';
       } else {
-        payload.email = 'kaique@decodeanalytics.com';
-        payload.name = 'Kaique Aurélio (Decode Analytics)';
+        payload.email = 'kcaiqueo@gmail.com';
+        payload.name = 'Kaique Aurélio (Admin)';
       }
 
       const res = await api.socialLogin(payload);

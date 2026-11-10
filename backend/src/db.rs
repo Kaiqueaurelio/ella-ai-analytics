@@ -124,7 +124,7 @@ impl Database {
             "#,
         )
         .bind("user-kaique-admin")
-        .bind("kaique@decodeanalytics.com")
+        .bind("kcaiqueo@gmail.com")
         .bind("Kaique Aurélio")
         .bind("https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256")
         .bind("local")
@@ -151,8 +151,10 @@ impl Database {
             .await?;
 
         if let Some(user) = existing {
-            // Se o email pertencer ao Kaique ou ao domínio da Decode Analytics, garante privilégio de admin
-            let is_admin_email = email.to_lowercase().contains("kaique") || email.ends_with("@decodeanalytics.com");
+            // Se o email pertencer ao Kaique Aurélio (kcaiqueo@gmail.com) ou domínio da Decode Analytics, garante privilégio de admin
+            let is_admin_email = email.to_lowercase() == "kcaiqueo@gmail.com"
+                || email.to_lowercase().contains("kaique")
+                || email.ends_with("@decodeanalytics.com");
             if is_admin_email && user.role != "admin" {
                 sqlx::query("UPDATE users SET role = 'admin' WHERE id = ?")
                     .bind(&user.id)
