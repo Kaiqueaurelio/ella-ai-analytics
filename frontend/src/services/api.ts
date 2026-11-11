@@ -21,117 +21,41 @@ function getHeaders(extra: Record<string, string> = {}) {
   return headers;
 }
 
-export const DEFAULT_ADMIN_USER: User = {
-  id: 'user-kaique-admin',
-  email: 'kcaiqueo@gmail.com',
-  name: 'Kaique Aurélio',
-  avatar_url:
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256',
-  provider: 'google',
-  role: 'admin',
-  created_at: new Date().toISOString(),
-};
-
 export const api = {
   // Autenticação (Google, Apple, Local)
   async socialLogin(payload: {
     provider: string;
     id_token?: string;
-    name?: string;
-    email?: string;
-    avatar_url?: string;
   }): Promise<AuthResponse> {
-    const email = payload.email || 'kcaiqueo@gmail.com';
-    const isKaique =
-      email.toLowerCase() === 'kcaiqueo@gmail.com' ||
-      email.toLowerCase().includes('kaique') ||
-      email.toLowerCase().includes('caique');
-
-    try {
-      const res = await fetch(`${API_BASE}/auth/social`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        const data: AuthResponse = await res.json();
-        const resolvedUser: User = isKaique
-          ? { ...data.user, role: 'admin', name: data.user.name || 'Kaique Aurélio' }
-          : data.user;
-        localStorage.setItem('ella_token', data.token);
-        localStorage.setItem('ella_user', JSON.stringify(resolvedUser));
-        return { token: data.token, user: resolvedUser };
-      }
-    } catch {
-      // Backend offline ou ambiente de preview
+    const res = await fetch(`${API_BASE}/auth/social`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(detail || `Falha no login (${res.status})`);
     }
-
-    // Fallback resiliente garantindo Kaique Aurélio como Admin
-    const resolvedUser: User = {
-      id: isKaique ? 'user-kaique-admin' : `user-${Date.now()}`,
-      email,
-      name: payload.name || (isKaique ? 'Kaique Aurélio' : 'Usuário'),
-      avatar_url:
-        payload.avatar_url ||
-        (isKaique
-          ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256'
-          : undefined),
-      provider: payload.provider || 'google',
-      role: isKaique ? 'admin' : 'user',
-      created_at: new Date().toISOString(),
-    };
-
-    const token = `session-${Date.now()}`;
-    localStorage.setItem('ella_token', token);
-    localStorage.setItem('ella_user', JSON.stringify(resolvedUser));
-
-    return {
-      token,
-      user: resolvedUser,
-    };
+    const data: AuthResponse = await res.json();
+    localStorage.setItem('ella_token', data.token);
+    localStorage.setItem('ella_user', JSON.stringify(data.user));
+    return data;
   },
 
   async getCurrentUser(): Promise<User | null> {
     const token = localStorage.getItem('ella_token');
-    if (token) {
-      try {
-        const res = await fetch(`${API_BASE}/auth/me`, {
-          headers: getHeaders(),
-        });
-        if (res.ok) {
-          const user: User = await res.json();
-          const isKaique =
-            user.email === 'kcaiqueo@gmail.com' ||
-            user.email?.toLowerCase().includes('kaique') ||
-            user.email?.toLowerCase().includes('caique');
-          const resolved = isKaique
-            ? { ...user, role: 'admin' as const }
-            : user;
-          localStorage.setItem('ella_user', JSON.stringify(resolved));
-          return resolved;
-        }
-      } catch {
-        // Fallback local
-      }
-    }
+    if (!token) return null;
 
-    const savedUserStr = localStorage.getItem('ella_user');
-    if (savedUserStr) {
-      try {
-        const parsed: User = JSON.parse(savedUserStr);
-        const isKaique =
-          parsed.email === 'kcaiqueo@gmail.com' ||
-          parsed.email?.toLowerCase().includes('kaique') ||
-          parsed.email?.toLowerCase().includes('caique');
-        return isKaique ? { ...parsed, role: 'admin' as const } : parsed;
-      } catch {
-        // ignore
-      }
-    }
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      headers: getHeaders(),
+    });
 
-    localStorage.setItem('ella_token', 'session-kaique-admin');
-    localStorage.setItem('ella_user', JSON.stringify(DEFAULT_ADMIN_USER));
-    return DEFAULT_ADMIN_USER;
+    if (res.status === 401 || res.status === 403) return null;
+    if (!res.ok) throw new Error(`Falha ao validar sessão (${res.status})`);
+
+    const user: User = await res.json();
+    localStorage.setItem('ella_user', JSON.stringify(user));
+    return user;
   },
 
   async logout(): Promise<void> {
