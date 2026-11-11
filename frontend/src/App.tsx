@@ -63,42 +63,50 @@ export const App: React.FC = () => {
   }, []);
 
   const loadInitialData = async () => {
-    // O estado autenticado é definido exclusivamente por uma sessão válida no backend.
-    // ella_user é apenas um cache visual e nunca deve manter uma sessão falsa/expirada.
+    // Resolve a sessão primeiro e independentemente das demais chamadas.
+    // Uma falha ao carregar conversas/configurações não pode esconder o usuário autenticado.
     const token = localStorage.getItem('ella_token');
-
     if (!token) {
       localStorage.removeItem('ella_user');
       setCurrentUser(null);
-    }
-
-    try {
-      const [user, convs, projs, mems, sett] = await Promise.all([
-        api.getCurrentUser(),
-        api.listConversations(),
-        api.listProjects(),
-        api.listMemories(),
-        api.getSettings(),
-      ]);
-
-      if (user) {
-        setCurrentUser(user);
-        localStorage.setItem('ella_user', JSON.stringify(user));
-      } else {
-        // Token ausente, inválido ou expirado: remove o perfil antigo para não
-        // exibir um usuário em cache como se ainda estivesse autenticado.
-        localStorage.removeItem('ella_token');
-        localStorage.removeItem('ella_user');
+    } else {
+      try {
+        const authenticatedUser = await api.getCurrentUser();
+        if (authenticatedUser) {
+          setCurrentUser(authenticatedUser);
+          localStorage.setItem('ella_user', JSON.stringify(authenticatedUser));
+        } else {
+          // Token inválido/expirado: não manter perfil em cache como se estivesse logado.
+          localStorage.removeItem('ella_token');
+          localStorage.removeItem('ella_user');
+          setCurrentUser(null);
+        }
+      } catch (authError) {
+        console.error('Não foi possível validar a sessão:', authError);
         setCurrentUser(null);
       }
-
-      setConversations(convs);
-      setProjects(projs);
-      setMemories(mems);
-      setSettings(sett);
-    } catch (err) {
-      console.error('Falha ao carregar dados iniciais:', err);
     }
+
+    // Carrega cada recurso isoladamente para que um endpoint indisponível
+    // não impeça a exibição do perfil autenticado.
+    const results = await Promise.allSettled([
+      api.listConversations(),
+      api.listProjects(),
+      api.listMemories(),
+      api.getSettings(),
+    ]);
+
+    if (results[0].status === 'fulfilled') setConversations(results[0].value);
+    else console.error('Falha ao carregar conversas:', results[0].reason);
+
+    if (results[1].status === 'fulfilled') setProjects(results[1].value);
+    else console.error('Falha ao carregar projetos:', results[1].reason);
+
+    if (results[2].status === 'fulfilled') setMemories(results[2].value);
+    else console.error('Falha ao carregar memórias:', results[2].reason);
+
+    if (results[3].status === 'fulfilled') setSettings(results[3].value);
+    else console.error('Falha ao carregar configurações:', results[3].reason);
   };
 
   // Filtragem de conversas por busca
