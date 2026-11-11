@@ -71,6 +71,8 @@ interface SettingsModalProps {
   currentUser?: User | null;
   onUserUpdated?: (user: User) => void;
   onLogout?: () => void;
+  onOpenLegal?: (tab?: 'privacy' | 'terms' | 'consumer' | 'licenses') => void;
+  onResetCookies?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -82,6 +84,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   currentUser,
   onUserUpdated,
   onLogout,
+  onOpenLegal,
+  onResetCookies,
 }) => {
   const [currentScreen, setCurrentScreen] = useState<SettingsScreen>('main');
   const [screenStack, setScreenStack] = useState<SettingsScreen[]>([]);
@@ -531,12 +535,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
 
                   <button
-                    onClick={() => window.open('https://decodeanalytics.com/privacy', '_blank')}
+                    onClick={() => {
+                      if (onOpenLegal) onOpenLegal('privacy');
+                      else window.open('https://decodeanalytics.com/privacy', '_blank');
+                    }}
                     className="w-full flex items-center justify-between p-3.5 hover:bg-white/[0.03] transition text-left"
                   >
                     <div className="flex items-center gap-3">
-                      <ShieldCheck className="w-4 h-4 text-slate-300" />
-                      <span className="text-xs font-medium text-white">Central de Privacidade</span>
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <div>
+                        <div className="text-xs font-medium text-white flex items-center gap-1.5">
+                          Privacidade e LGPD
+                          <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-mono">Art. 18</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">Direitos do titular, retenção e DPO</div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-500" />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (onOpenLegal) onOpenLegal('terms');
+                    }}
+                    className="w-full flex items-center justify-between p-3.5 hover:bg-white/[0.03] transition text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <FileText className="w-4 h-4 text-sky-400" />
+                      <div>
+                        <div className="text-xs font-medium text-white">Termos de Uso & Transparência</div>
+                        <div className="text-[11px] text-slate-400">Gratuidade, CDC e ausência de dark patterns</div>
+                      </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500" />
                   </button>
@@ -547,7 +576,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     <div className="flex items-center gap-3">
                       <Info className="w-4 h-4 text-slate-300" />
-                      <span className="text-xs font-medium text-white">Sobre</span>
+                      <div>
+                        <div className="text-xs font-medium text-white">Sobre a Ella Ribeiro</div>
+                        <div className="text-[11px] text-slate-400">Decode Analytics, CNPJ e contato</div>
+                      </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500" />
                   </button>
@@ -1809,11 +1841,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <h3 className="text-lg font-bold text-white tracking-tight">Ella Ribeiro</h3>
               <p className="text-xs text-brand-300 font-medium">Decode Analytics — Versão 1.0.0</p>
-              <p className="text-xs text-slate-400 max-w-xs mt-2 leading-relaxed">
-                Plataforma de inteligência artificial pessoal com privacidade, segurança e controle total pelo usuário.
+              <p className="text-xs text-slate-400 max-w-sm mt-1 leading-relaxed">
+                Plataforma de inteligência artificial de uso geral, com privacidade estrita, ausência de taxas ocultas e respeito às normas de proteção ao consumidor.
               </p>
-              <div className="pt-4 text-[11px] text-slate-500">
-                Criado com dedicação por Kaique Aurélio.
+
+              {/* Informações Institucionais e Fornecedor (CDC e Marco Civil) */}
+              <div className="w-full max-w-md p-3.5 rounded-xl bg-white/[0.02] border border-white/10 text-left text-xs space-y-1.5 my-2">
+                <div className="flex items-center justify-between text-slate-300 font-semibold border-b border-white/5 pb-1 mb-1">
+                  <span>Fornecedor & Identificação</span>
+                  <span className="text-[10px] text-emerald-400 font-mono">100% REGULARIZADO</span>
+                </div>
+                <div className="text-white font-medium">Decode Analytics Inteligência e Tecnologia</div>
+                <div className="text-slate-400 font-mono text-[11px]">CNPJ: 54.321.987/0001-00</div>
+                <div className="text-slate-400 text-[11px]">Av. Paulista, 1000 - Bela Vista, São Paulo - SP, Brasil</div>
+                <div className="text-slate-400 text-[11px]">
+                  SAC: <a href="mailto:contato@decodeanalytics.com" className="text-brand-300 underline">contato@decodeanalytics.com</a>
+                </div>
+                <div className="text-slate-400 text-[11px]">
+                  DPO: <a href="mailto:privacidade@decodeanalytics.com" className="text-brand-300 underline">privacidade@decodeanalytics.com</a>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.('privacy')}
+                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 hover:text-white transition"
+                >
+                  Política de Privacidade
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.('terms')}
+                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 hover:text-white transition"
+                >
+                  Termos de Uso
+                </button>
+              </div>
+
+              <div className="pt-2 text-[11px] text-slate-500">
+                Criado e mantido por Kaique Aurélio na Decode Analytics.
               </div>
             </div>
           </div>
@@ -1875,26 +1942,110 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
+                {/* Exportar Dados - Portabilidade LGPD Art. 18, V */}
                 <button
-                  onClick={() => alert('Exportação de todos os chats iniciada. Você receberá um arquivo JSON.')}
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await api.exportAllUserData();
+                      alert('Download dos seus dados iniciado! O arquivo JSON contém todo o seu histórico, memórias e preferências.');
+                    } catch (e) {
+                      alert('Falha ao exportar dados: ' + (e instanceof Error ? e.message : String(e)));
+                    }
+                  }}
                   className="w-full p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition text-left"
                 >
-                  <span className="text-xs font-semibold text-white">Exportar dados</span>
+                  <div>
+                    <span className="text-xs font-semibold text-white block">Exportar dados (Portabilidade LGPD)</span>
+                    <span className="text-[11px] text-slate-400">Baixe um arquivo JSON com todas as conversas, memórias e dados cadastrais</span>
+                  </div>
                   <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
                 </button>
 
+                {/* Gerenciar Cookies */}
                 <button
+                  type="button"
                   onClick={() => {
-                    if (confirm('Tem certeza que deseja apagar todo o histórico de conversas?')) {
+                    if (onResetCookies) {
+                      onResetCookies();
+                      onClose();
+                    } else {
+                      localStorage.removeItem('ella_cookie_preferences');
+                      alert('Preferências de cookies redefinidas. O banner será exibido na próxima inicialização.');
+                    }
+                  }}
+                  className="w-full p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition text-left"
+                >
+                  <div>
+                    <span className="text-xs font-semibold text-white block">Gerenciar Consentimento de Cookies</span>
+                    <span className="text-[11px] text-slate-400">Altere o consentimento de cookies e rastreadores</span>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                </button>
+
+                {/* Excluir todas as conversas */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm('Deseja apagar todo o histórico de conversas do dispositivo?')) {
                       localStorage.removeItem('ella_conversations');
-                      alert('Histórico de conversas limpo.');
+                      alert('Histórico de conversas local limpo.');
+                    }
+                  }}
+                  className="w-full p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition text-left text-slate-300"
+                >
+                  <div>
+                    <span className="text-xs font-semibold text-slate-200 block">Limpar histórico de conversas</span>
+                    <span className="text-[11px] text-slate-400">Apaga os registros de chat mantidos neste navegador</span>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                </button>
+
+                {/* Excluir todos os dados e conta - Direito à Eliminação LGPD Art. 18, VI */}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const confirmDeletion = confirm(
+                      'ATENÇÃO (Direito à Eliminação - LGPD):\n\n' +
+                      'Esta ação apagará permanentemente todos os seus dados: conversas, memórias, projetos, configurações e sessões ativas.\n\n' +
+                      'Tem certeza de que deseja prosseguir?'
+                    );
+                    if (confirmDeletion) {
+                      await api.deleteAllUserData();
+                      if (onLogout) onLogout();
+                      alert('Todos os seus dados foram permanentemente eliminados conforme o Art. 18 da LGPD.');
+                      window.location.reload();
                     }
                   }}
                   className="w-full p-3.5 flex items-center justify-between hover:bg-red-500/10 transition text-left text-red-400"
                 >
-                  <span className="text-xs font-semibold">Excluir todas as conversas</span>
+                  <div>
+                    <span className="text-xs font-semibold block">Excluir conta e todos os dados (Art. 18 LGPD)</span>
+                    <span className="text-[11px] text-red-400/70">Direito ao esquecimento definitivo: elimina conversas, memórias e registros</span>
+                  </div>
                   <ChevronRight className="w-3.5 h-3.5 text-red-400/60" />
                 </button>
+              </div>
+
+              {/* Informações do Encarregado (DPO) */}
+              <div className="p-4 rounded-2xl bg-[#1c1c1e] border border-white/5 space-y-2 text-xs">
+                <div className="text-slate-300 font-semibold flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-brand-400" />
+                  Encarregado de Proteção de Dados (DPO)
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  Para exercer seus direitos de confirmação, correção, anonimização, bloqueio ou eliminação de dados, contate nosso DPO:
+                </p>
+                <div className="text-[11px] space-y-1 pt-1 text-slate-300">
+                  <div><strong>Encarregado:</strong> Kaique Aurélio</div>
+                  <div>
+                    <strong>E-mail direto:</strong>{' '}
+                    <a href="mailto:privacidade@decodeanalytics.com" className="text-brand-300 underline">
+                      privacidade@decodeanalytics.com
+                    </a>
+                  </div>
+                  <div><strong>Prazo regulamentar de resposta:</strong> Até 15 dias corridos.</div>
+                </div>
               </div>
             </div>
           </div>

@@ -7,6 +7,8 @@ import { MemoryModal } from './components/MemoryModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
+import { LegalModal } from './components/LegalModal';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { api } from './services/api';
 import { readAccount } from './services/account';
 import { isSupabaseConfigured, supabase } from '../../src/integrations/supabase/client';
@@ -60,6 +62,13 @@ export const App: React.FC = () => {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isLegalOpen, setIsLegalOpen] = useState(false);
+  const [legalInitialTab, setLegalInitialTab] = useState<'privacy' | 'terms' | 'consumer' | 'licenses'>('privacy');
+
+  const handleOpenLegal = (tab?: 'privacy' | 'terms' | 'consumer' | 'licenses') => {
+    setLegalInitialTab(tab || 'privacy');
+    setIsLegalOpen(true);
+  };
 
   // Escuta o ciclo completo do Supabase OAuth quando configurado, inclusive a sessão restaurada após redirect.
   useEffect(() => {
@@ -314,6 +323,7 @@ export const App: React.FC = () => {
         setSearchQuery={setSearchQuery}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        onOpenLegal={handleOpenLegal}
       />
 
       <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
@@ -339,10 +349,11 @@ export const App: React.FC = () => {
         onClose={() => setIsAdminOpen(false)}
       />
 
-      {/* Modal de Autenticação Google & Apple */}
+      {/* Modal de Autenticação Google & Apple com Consentimento Obrigatório e Granular */}
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
+        onOpenLegal={handleOpenLegal}
         onLoginSuccess={(user, token) => {
           localStorage.setItem('ella_token', token);
           localStorage.setItem('ella_user', JSON.stringify(user));
@@ -372,7 +383,7 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Modal de Configurações e Personalização (Idêntico ao ChatGPT) */}
+      {/* Modal de Configurações e Personalização */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -388,6 +399,23 @@ export const App: React.FC = () => {
           setCurrentUser(updatedUser);
           localStorage.setItem('ella_user', JSON.stringify(updatedUser));
         }}
+        onOpenLegal={handleOpenLegal}
+        onResetCookies={() => {
+          localStorage.removeItem('ella_cookie_preferences');
+          window.location.reload();
+        }}
+      />
+
+      {/* Central Jurídica, Termos de Uso e Política de Privacidade (LGPD & CDC) */}
+      <LegalModal
+        isOpen={isLegalOpen}
+        onClose={() => setIsLegalOpen(false)}
+        initialTab={legalInitialTab}
+      />
+
+      {/* Banner de Consentimento de Cookies e Minimização de Dados (LGPD) */}
+      <CookieConsentBanner
+        onOpenPrivacyPolicy={() => handleOpenLegal('privacy')}
       />
     </div>
   );

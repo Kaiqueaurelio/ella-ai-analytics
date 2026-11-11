@@ -146,3 +146,24 @@ export interface AppSettings {
   trust_contact_phone?: string;
   notification_preferences?: Record<string, string>;
 }
+
+export interface CookiePreferences {
+  necessary: boolean;
+  analytics: boolean;
+  marketing: boolean;
+  timestamp: string;
+  version: string;
+}
+
+export interface UserConsentRecord {
+  user_id?: string;
+  email?: string;
+  terms_accepted: boolean;
+  privacy_accepted: boolean;
+  marketing_opt_in: boolean;
+  terms_version: string;
+  privacy_version: string;
+  accepted_at: string;
+  user_agent: string;
+}
+

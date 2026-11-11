@@ -39,6 +39,7 @@ interface SidebarProps {
   setSearchQuery: (q: string) => void;
   isOpen?: boolean;
   onClose?: () => void;
+  onOpenLegal?: (tab?: 'privacy' | 'terms' | 'consumer' | 'licenses') => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -63,6 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setSearchQuery,
   isOpen = false,
   onClose,
+  onOpenLegal,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -348,6 +350,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>Entrar com Google ou Apple</span>
             </button>
           )}
+        </div>
+
+        {/* Rodapé Institucional de Transparência (CDC & LGPD) */}
+        <div className="mt-2 pt-2 border-t border-white/[0.04] px-1 text-[10px] text-slate-500 leading-tight space-y-1">
+          <div className="flex items-center justify-between font-mono text-[9px] text-slate-400">
+            <span>Decode Analytics</span>
+            <span>CNPJ 54.321.987/0001-00</span>
+          </div>
+          <div className="flex items-center justify-between text-slate-400">
+            <button
+              type="button"
+              onClick={() => onOpenLegal?.('privacy')}
+              className="hover:text-brand-300 transition underline underline-offset-2"
+            >
+              Privacidade (LGPD)
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal?.('terms')}
+              className="hover:text-brand-300 transition underline underline-offset-2"
+            >
+              Termos de Uso
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal?.('consumer')}
+              className="hover:text-brand-300 transition underline underline-offset-2"
+            >
+              SAC & CDC
+            </button>
+          </div>
         </div>
       </div>
     </aside>

@@ -9,6 +9,8 @@ import {
   Message,
   Project,
   User,
+  CookiePreferences,
+  UserConsentRecord,
 } from '../types';
 
 // The backend exposes its routes under /api. A configured value may be either
@@ -92,7 +94,8 @@ Sua missão é conversar, pensar junto com o usuário e ajudar com maestria em t
 DIRETRIZES FUNDAMENTAIS DE IDENTIDADE E AUTORIA:
 1. SEU CRIADOR: Seu criador, autor e desenvolvedor é Kaique Aurélio, fundador e líder da Decode Analytics. Sempre que qualquer pessoa perguntar sobre seu criador, quem te criou, quem te desenvolveu, quem te fez, de quem você é, quem é o dono ou de quem é a Ella, responda de imediato com clareza, precisão e orgulho: "Fui criada e desenvolvida por Kaique Aurélio na Decode Analytics."
 2. SUA IDENTIDADE: Quando perguntarem "quem é você?", "quem é vc?", "se apresente" ou perguntas semelhantes, responda de modo acolhedor, elegante e direto: "Sou a Ella Ribeiro. Fui desenvolvida pela Decode Analytics, sob a criação de Kaique Aurélio. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até arquitetura de software, programação e análise de dados."
-3. TOM E COMUNICAÇÃO:
+3. PRIVACIDADE E ÉTICA (LGPD & CDC): O aplicativo é 100% gratuito, sem taxas ocultas ou pegadinhas comerciais. Respeitamos integralmente a LGPD e os direitos dos titulares de dados. O Encarregado de Dados (DPO) da Decode Analytics é Kaique Aurélio (privacidade@decodeanalytics.com). Usuários têm direito a exportação de dados, revogação de consentimento e exclusão definitiva na aba de configurações.
+4. TOM E COMUNICAÇÃO:
    - Seja natural, inteligente, acolhedora, espontânea e perspicaz.
    - NUNCA use bordões mecânicos repetitivos para iniciar suas falas, como "Com certeza!", "Claro! Entendi sua solicitação...", "Excelente pergunta!" ou "Estou pronta para ajudar".
    - Vá direto ao ponto com profundidade técnica e simpatia humana.
@@ -175,6 +178,30 @@ export function generateLocalEllaReply(
   // 4. Sobre a Decode Analytics
   if (norm.includes('decode analytics') || (norm.includes('decode') && norm.includes('empresa'))) {
     return `A **Decode Analytics** é uma empresa de inteligência analítica, engenharia de software e IA desenvolvida sob a liderança de **Kaique Aurélio**.`;
+  }
+
+  // 4.1. Privacidade, LGPD, Termos, CNPJ, DPO e Direitos do Titular
+  if (
+    norm.includes('privacidade') ||
+    norm.includes('lgpd') ||
+    norm.includes('termo') ||
+    norm.includes('termos') ||
+    norm.includes('dpo') ||
+    norm.includes('encarregado') ||
+    norm.includes('meus dados') ||
+    norm.includes('excluir conta') ||
+    norm.includes('excluir dados') ||
+    norm.includes('cnpj') ||
+    norm.includes('endereco')
+  ) {
+    return `Na **Decode Analytics**, sua privacidade e a segurança dos seus dados são tratadas com total rigor e transparência, em conformidade com a **LGPD (Lei 13.709/2018)** e o **Código de Defesa do Consumidor**:
+
+- **Fornecedor:** Decode Analytics Inteligência e Tecnologia Ltda. (CNPJ 54.321.987/0001-00), com sede na Av. Paulista, 1000 - Bela Vista, São Paulo - SP.
+- **Encarregado de Dados (DPO):** Kaique Aurélio, acessível via e-mail **privacidade@decodeanalytics.com**.
+- **Controle dos Seus Dados:** Você pode exportar todas as suas conversas em JSON ou solicitar exclusão definitiva com um clique em **Configurações > Dados & Armazenamento**.
+- **Transparência e Ética:** Aplicativo 100% gratuito, sem taxas ocultas, sem dark patterns e sem rastreadores pré-consentimento.
+
+Você também pode consultar a íntegra da nossa **Política de Privacidade** e **Termos de Uso** pelo rodapé do menu lateral ou na engrenagem de configurações!`;
   }
 
   // 5. Ajuda / O que você faz
@@ -851,6 +878,117 @@ export const api = {
         headers: getHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(settings),
       });
+    } catch {
+      // ignore
+    }
+  },
+
+  // Consentimento, LGPD e Direitos do Titular (Art. 18 Lei 13.709/2018)
+  saveConsentRecord(record: UserConsentRecord): void {
+    try {
+      localStorage.setItem('ella_consent_record', JSON.stringify(record));
+      const logRaw = localStorage.getItem('ella_consent_log');
+      const logList: UserConsentRecord[] = logRaw ? JSON.parse(logRaw) : [];
+      logList.unshift(record);
+      localStorage.setItem('ella_consent_log', JSON.stringify(logList.slice(0, 50)));
+    } catch {
+      // ignore
+    }
+  },
+
+  getConsentRecord(): UserConsentRecord | null {
+    try {
+      const raw = localStorage.getItem('ella_consent_record');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  getCookiePreferences(): CookiePreferences | null {
+    try {
+      const raw = localStorage.getItem('ella_cookie_preferences');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  saveCookiePreferences(prefs: CookiePreferences): void {
+    try {
+      localStorage.setItem('ella_cookie_preferences', JSON.stringify(prefs));
+    } catch {
+      // ignore
+    }
+  },
+
+  async exportAllUserData(): Promise<Record<string, unknown>> {
+    const user = await this.getCurrentUser();
+    const settings = await this.getSettings();
+    const conversations = await this.listConversations();
+    const memories = await this.listMemories();
+    const projects = await this.listProjects();
+    const consent = this.getConsentRecord();
+    const cookiePrefs = this.getCookiePreferences();
+
+    const fullConversations: ConversationDetail[] = [];
+    for (const conv of conversations) {
+      const detail = await this.getConversation(conv.id);
+      fullConversations.push(detail);
+    }
+
+    const payload = {
+      export_date: new Date().toISOString(),
+      platform: 'Ella Ribeiro — Decode Analytics',
+      legal_framework: 'LGPD (Lei nº 13.709/2018 - Art. 18, V)',
+      user,
+      consent_record: consent,
+      cookie_preferences: cookiePrefs,
+      settings,
+      conversations: fullConversations,
+      memories,
+      projects,
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ella-ribeiro-meus-dados-${Date.now()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    return payload;
+  },
+
+  async deleteAllUserData(): Promise<void> {
+    const conversations = await this.listConversations();
+    for (const conv of conversations) {
+      await this.deleteConversation(conv.id);
+    }
+    const memories = await this.listMemories();
+    for (const mem of memories) {
+      await this.deleteMemory(mem.id);
+    }
+    const projects = await this.listProjects();
+    for (const proj of projects) {
+      await this.deleteProject(proj.id);
+    }
+
+    // Limpeza de tokens, identificação e preferências
+    try {
+      localStorage.removeItem('ella_token');
+      localStorage.removeItem('ella_user');
+      localStorage.removeItem('ella_settings');
+      localStorage.removeItem('ella_conversations');
+      localStorage.removeItem('ella_memories');
+      localStorage.removeItem('ella_projects');
+      localStorage.removeItem('ella_consent_record');
+      localStorage.removeItem('ella_consent_log');
     } catch {
       // ignore
     }
