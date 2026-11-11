@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 
-vi.mock('../../../src/integrations/supabase/client', () => ({
+vi.mock('../integrations/supabase/client', () => ({
   isSupabaseConfigured: true,
   supabase: {
     auth: {

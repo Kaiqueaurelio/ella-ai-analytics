@@ -11,7 +11,7 @@ import { LegalModal } from './components/LegalModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { api } from './services/api';
 import { readAccount } from './services/account';
-import { isSupabaseConfigured, supabase } from '../../src/integrations/supabase/client';
+import { isSupabaseConfigured, supabase } from './integrations/supabase/client';
 import {
   AppSettings,
   AttachmentInfo,

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <linearGradient id="ella-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a78bfa" />
+      <stop offset="50%" stop-color="#8b5cf6" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.2"/>
+    </linearGradient>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+  </defs>
+
+  <!-- Aura de fundo -->
+  <circle cx="50" cy="50" r="38" fill="url(#glow)" filter="url(#blur)"/>
+  
+  <!-- Base circular tecnológica moderna -->
+  <rect x="12" y="12" width="76" height="76" rx="22" fill="#121826" stroke="url(#ella-grad)" stroke-width="2.5" />
+
+  <!-- Símbolo estilizado 'E' de Ella com nós neurais de inteligência -->
+  <path d="M 34 32 L 66 32 C 68.2 32 70 33.8 70 36 C 70 38.2 68.2 40 66 40 L 44 40 L 44 46 L 60 46 C 62.2 46 64 47.8 64 50 C 64 52.2 62.2 54 60 54 L 44 54 L 44 60 L 66 60 C 68.2 60 70 61.8 70 64 C 70 66.2 68.2 68 66 68 L 34 68 C 31.8 68 30 66.2 30 64 L 30 36 C 30 33.8 31.8 32 34 32 Z" fill="url(#ella-grad)" />
+
+  <!-- Pontos de conexão quântica/analítica -->
+  <circle cx="70" cy="36" r="3" fill="#ffffff" />
+  <circle cx="64" cy="50" r="2.5" fill="#ddd6fe" />
+  <circle cx="70" cy="64" r="3" fill="#ffffff" />
+</svg>

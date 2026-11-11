@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Loader2, ShieldCheck, ExternalLink, CheckSquare, Square } from 'lucide-react';
-import { lovable } from '../../../src/integrations/lovable';
-import { supabase } from '../../../src/integrations/supabase/client';
+import { lovable } from '../integrations/lovable';
+import { supabase } from '../integrations/supabase/client';
 import { readAccount } from '../services/account';
 import { api } from '../services/api';
 import type { User } from '../types';

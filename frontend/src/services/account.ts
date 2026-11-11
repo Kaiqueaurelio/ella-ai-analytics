@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from '../../../src/integrations/supabase/client';
+import { isSupabaseConfigured, supabase } from '../integrations/supabase/client';
 import { api } from './api';
 import type { User } from '../types';
 

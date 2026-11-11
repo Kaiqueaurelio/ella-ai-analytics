@@ -4,12 +4,15 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
-const frontendRoot = resolve(projectRoot, "frontend");
 
 export default defineConfig({
-  root: frontendRoot,
   plugins: [react()],
-  publicDir: resolve(frontendRoot, "public"),
+  publicDir: resolve(projectRoot, "public"),
+  resolve: {
+    alias: {
+      "@": resolve(projectRoot, "src"),
+    },
+  },
   server: {
     port: 5173,
     proxy: {
