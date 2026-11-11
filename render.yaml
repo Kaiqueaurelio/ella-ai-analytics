@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ella-ribeiro-api
+    runtime: rust
+    rootDir: backend
+    buildCommand: cargo build --release
+    startCommand: ./target/release/ella-ribeiro-backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        value: "sqlite:/var/data/ella_ribeiro.db?mode=rwc"
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NVIDIA_BASE_URL
+        value: "https://integrate.api.nvidia.com/v1"
+    disk:
+      name: ella-ribeiro-data
+      mountPath: /var/data
+      sizeGB: 1
