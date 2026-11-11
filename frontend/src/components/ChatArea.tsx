@@ -105,8 +105,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center px-4">
             {/* Ícone Minimalista Estilo Gemini Glow */}
             <div className="relative mb-6">
-              <div className="w-20 h-20 rounded-full border-2 border-brand-400/40 overflow-hidden shadow-xl shadow-indigo-950/40">
-                <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="w-10 h-10 rounded-full object-cover ring-2 ring-brand-400/40 shadow-lg" />
+              <div className="w-20 h-20 rounded-full border-2 border-brand-400/40 overflow-hidden shadow-xl shadow-indigo-950/40 bg-slate-900">
+                <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full rounded-full object-cover" />
               </div>
             </div>
 
@@ -207,8 +207,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   className={`flex gap-3 sm:gap-4 ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
                   {!isUser && (
-                    <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-sm flex-shrink-0 mt-0.5">
-                      <img src={ELLA_AVATAR} alt="Ella" className="w-full h-full rounded-full object-cover" />
+                    <div className="w-9 h-9 rounded-full overflow-hidden border border-white/15 flex-shrink-0 mt-0.5 bg-slate-900">
+                      <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full object-cover" />
                     </div>
                   )}
 
@@ -304,8 +304,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             {/* Resposta em Streaming Ativo */}
             {isStreaming && (
               <div className="flex gap-3 sm:gap-4 justify-start">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-md flex-shrink-0 mt-0.5 animate-pulse">
-                  <img src={ELLA_AVATAR} alt="Ella" className="w-full h-full" />
+                <div className="w-9 h-9 rounded-full overflow-hidden border border-white/15 flex-shrink-0 mt-0.5 bg-slate-900 animate-pulse">
+                  <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full object-cover" />
                 </div>
                 <div className="max-w-[85%] rounded-3xl p-4 sm:p-5 text-sm leading-relaxed text-slate-100">
                   <div className="flex items-center gap-1.5 mb-2 text-xs text-brand-300 font-semibold">
