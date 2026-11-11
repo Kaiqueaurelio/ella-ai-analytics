@@ -90,7 +90,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="relative w-10 h-10 rounded-full overflow-hidden border border-white/15 shadow-md bg-slate-900 flex-shrink-0">
-            <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full object-cover" />
+            <img
+              src={ELLA_AVATAR}
+              alt="Ella Ribeiro"
+              className="block w-full h-full object-cover"
+              onError={(e) => {
+                e.currentTarget.src = '/ella-avatar.png';
+              }}
+            />
           </div>
           <div>
             <h1 className="font-semibold text-white tracking-tight text-sm flex items-center gap-1">

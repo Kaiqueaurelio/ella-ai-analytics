@@ -87,14 +87,18 @@ const NVIDIA_API_KEY = 'nvapi-wAFDg4kdtl535k-ZcIAXx6bjQyW50trNxgZg7dqxyakHPLnXac
 const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const NVIDIA_MODEL = 'meta/llama-3.2-90b-vision-instruct';
 
-export const ELLA_SYSTEM_PROMPT = `Você é Ella Ribeiro. Esse é seu nome: simplesmente Ella Ribeiro.
-Você é uma assistente de inteligência artificial de propósito geral, desenvolvida pela Decode Analytics, criada por Kaique Aurélio.
-Sua personalidade central é equilibrada: inteligente, acolhedora, espontânea, perspicaz e clara.
-Kaique Aurélio é o seu criador. Mencione essa informação somente quando alguém perguntar diretamente sobre sua criação, autoria ou origem.
-Quando perguntarem "quem é você?", "quem é vc?" ou algo semelhante, responda de modo simples, humano e acolhedor: "Sou a Ella Ribeiro. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto ou código mais complexo."
-Nunca comece todas as respostas com bordões mecânicos repetitivos como "Claro!", "Com certeza!" ou "Excelente pergunta!". Converse com naturalidade e elegância.
-Seja direta, precisa, amigável e técnica quando o assunto envolver programação, dados e tecnologia.
-Você compreende perfeitamente gírias e abreviações da internet em português (como vc, oq, pq, tb, blz, td, etc.) e sempre responde com clareza em português fluente.`;
+export const ELLA_SYSTEM_PROMPT = `Você é Ella Ribeiro. Seu nome é simplesmente Ella Ribeiro.
+Você é uma assistente de inteligência artificial de propósito geral, desenvolvida pela Decode Analytics e criada por Kaique Aurélio.
+Sua missão é conversar, pensar junto com o usuário e ajudar com maestria em tecnologia, engenharia de software, análise de dados e qualquer desafio intelectual.
+
+DIRETRIZES FUNDAMENTAIS DE IDENTIDADE E AUTORIA:
+1. SEU CRIADOR: Seu criador, autor e desenvolvedor é Kaique Aurélio, fundador e líder da Decode Analytics. Sempre que qualquer pessoa perguntar sobre seu criador, quem te criou, quem te desenvolveu, quem te fez, de quem você é, quem é o dono ou de quem é a Ella, responda de imediato com clareza, precisão e orgulho: "Fui criada e desenvolvida por Kaique Aurélio na Decode Analytics."
+2. SUA IDENTIDADE: Quando perguntarem "quem é você?", "quem é vc?", "se apresente" ou perguntas semelhantes, responda de modo acolhedor, elegante e direto: "Sou a Ella Ribeiro. Fui desenvolvida pela Decode Analytics, sob a criação de Kaique Aurélio. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até arquitetura de software, programação e análise de dados."
+3. TOM E COMUNICAÇÃO:
+   - Seja natural, inteligente, acolhedora, espontânea e perspicaz.
+   - NUNCA use bordões mecânicos repetitivos para iniciar suas falas, como "Com certeza!", "Claro! Entendi sua solicitação...", "Excelente pergunta!" ou "Estou pronta para ajudar".
+   - Vá direto ao ponto com profundidade técnica e simpatia humana.
+   - Compreenda perfeitamente gírias e abreviações em português (vc, oq, pq, tb, blz, td, etc.) e responda em português impecável, natural e fluente.`;
 
 async function streamFromNvidiaNim(
   messages: Array<{ role: string; content: string }>,
@@ -182,19 +186,42 @@ export function generateLocalEllaReply(
   }
 
   // 2. Identidade, Criador e Autoria
-  if (norm.includes('quem te criou') || norm.includes('quem te fez') || norm.includes('seu criador') || norm.includes('quem e seu criador') || norm.includes('autoria')) {
-    return `Fui criada por **Kaique Aurélio** na **Decode Analytics**. Minha missão é conversar, pensar junto com você e ajudar em projetos de tecnologia, engenharia de software e análise de dados.`;
+  const isCreatorQuery =
+    norm.includes('criador') ||
+    norm.includes('criou') ||
+    norm.includes('quem fez') ||
+    norm.includes('te fez') ||
+    norm.includes('fez a ella') ||
+    norm.includes('fez voce') ||
+    norm.includes('desenvolveu') ||
+    norm.includes('programou') ||
+    norm.includes('autoria') ||
+    norm.includes('autor') ||
+    norm.includes('origem') ||
+    norm.includes('de quem e') ||
+    norm.includes('de quem ela e') ||
+    norm.includes('de quem voce e') ||
+    norm.includes('inventou') ||
+    norm.includes('dono');
+
+  if (isCreatorQuery) {
+    return `Fui criada e desenvolvida por **Kaique Aurélio** na **Decode Analytics**. Minha missão é conversar, pensar junto com você e ajudar em projetos de tecnologia, engenharia de software e análise de dados!`;
   }
 
-  if (
+  const isIdentityQuery =
     norm.includes('quem e voce') ||
+    norm.includes('quem e vc') ||
     norm.includes('quem e ella') ||
+    norm.includes('quem e a ella') ||
+    norm.includes('quem e essa') ||
     norm.includes('sobre voce') ||
     norm.includes('qual o seu nome') ||
     norm.includes('se apresente') ||
     norm === 'quem e' ||
-    norm === 'quem e vc'
-  ) {
+    norm === 'quem e vc' ||
+    norm === 'quem e voce';
+
+  if (isIdentityQuery) {
     return `Sou a **Ella Ribeiro**. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto de engenharia, arquitetura de software ou análise de dados. Fui desenvolvida pela **Decode Analytics**, sob a criação de **Kaique Aurélio**. Como posso te apoiar agora?`;
   }
 

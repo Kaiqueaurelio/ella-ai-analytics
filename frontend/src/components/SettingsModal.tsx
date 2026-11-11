@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, User } from '../types';
 import { api } from '../services/api';
+import { ELLA_AVATAR } from '../assets/ellaAvatar';
 
 type SettingsScreen =
   | 'main'
@@ -1796,8 +1797,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-3 shadow-xl">
-                <img src="/logo.svg" alt="Ella Ribeiro" className="w-full h-full" />
+              <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-brand-400/40 shadow-xl bg-slate-900 mb-2">
+                <img
+                  src={ELLA_AVATAR}
+                  alt="Ella Ribeiro"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src = '/ella-avatar.png';
+                  }}
+                />
               </div>
               <h3 className="text-lg font-bold text-white tracking-tight">Ella Ribeiro</h3>
               <p className="text-xs text-brand-300 font-medium">Decode Analytics — Versão 1.0.0</p>

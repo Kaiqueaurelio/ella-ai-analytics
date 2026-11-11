@@ -75,6 +75,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       {/* Barra Superior Discreta e Elegante (Estilo ChatGPT com Marca Decode Analytics) */}
       <header className="h-13 border-b border-white/[0.05] px-6 py-3 flex items-center justify-between bg-[#11141a]/60 backdrop-blur-xl z-10">
         <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full overflow-hidden border border-white/15 shadow-sm bg-slate-900 flex-shrink-0">
+            <img
+              src={ELLA_AVATAR}
+              alt="Ella Ribeiro"
+              className="block w-full h-full object-cover"
+              onError={(e) => {
+                e.currentTarget.src = '/ella-avatar.png';
+              }}
+            />
+          </div>
           <div className="flex items-center gap-2">
             <span className="font-semibold text-white tracking-tight text-sm">
               Ella Ribeiro
@@ -106,7 +116,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             {/* Ícone Minimalista Estilo Gemini Glow */}
             <div className="relative mb-6">
               <div className="w-20 h-20 rounded-full border-2 border-brand-400/40 overflow-hidden shadow-xl shadow-indigo-950/40 bg-slate-900">
-                <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full rounded-full object-cover" />
+                <img
+                  src={ELLA_AVATAR}
+                  alt="Ella Ribeiro"
+                  className="block w-full h-full rounded-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src = '/ella-avatar.png';
+                  }}
+                />
               </div>
             </div>
 
@@ -208,7 +225,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 >
                   {!isUser && (
                     <div className="w-9 h-9 rounded-full overflow-hidden border border-white/15 flex-shrink-0 mt-0.5 bg-slate-900">
-                      <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full object-cover" />
+                      <img
+                        src={ELLA_AVATAR}
+                        alt="Ella Ribeiro"
+                        className="block w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.src = '/ella-avatar.png';
+                        }}
+                      />
                     </div>
                   )}
 
@@ -305,7 +329,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             {isStreaming && (
               <div className="flex gap-3 sm:gap-4 justify-start">
                 <div className="w-9 h-9 rounded-full overflow-hidden border border-white/15 flex-shrink-0 mt-0.5 bg-slate-900 animate-pulse">
-                  <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full object-cover" />
+                  <img
+                    src={ELLA_AVATAR}
+                    alt="Ella Ribeiro"
+                    className="block w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.src = '/ella-avatar.png';
+                    }}
+                  />
                 </div>
                 <div className="max-w-[85%] rounded-3xl p-4 sm:p-5 text-sm leading-relaxed text-slate-100">
                   <div className="flex items-center gap-1.5 mb-2 text-xs text-brand-300 font-semibold">
