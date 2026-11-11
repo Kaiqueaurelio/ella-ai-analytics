@@ -19,7 +19,7 @@ const configuredApiBase = (import.meta as ImportMeta & { env?: { VITE_API_BASE_U
 const DEFAULT_PRODUCTION_API = 'https://ella-ribeiro-api.onrender.com/api';
 
 function normalizeApiBase(value: string): string {
-  const trimmed = value.trim().replace(/\\/+$/, '');
+  const trimmed = value.trim().replace(/\/+$/, '');
   if (!trimmed) return '/api';
   if (trimmed === '/api' || trimmed.endsWith('/api')) return trimmed;
   return `${trimmed}/api`;
