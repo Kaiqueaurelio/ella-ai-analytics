@@ -13,7 +13,6 @@ import {
   Phone,
   RefreshCw,
   PlusSquare,
-  RotateCcw,
   Sliders,
   Bell,
   Volume2,
@@ -283,20 +282,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* Card: Faça mais com a Ella Ribeiro */}
-              <div className="p-4 rounded-2xl bg-[#1c1c1e] border border-white/5 shadow-md">
-                <div className="text-sm font-semibold text-white">Faça mais com a Ella Ribeiro</div>
-                <div className="text-xs text-slate-400 mt-1">
-                  Tenha limites maiores e acesso a recursos avançados.
-                </div>
-                <button
-                  disabled title="Assinaturas ainda não disponíveis"
-                  className="mt-3 py-2 px-4 rounded-full bg-white text-black font-semibold text-xs hover:bg-slate-200 transition active:scale-95 shadow"
-                >
-                  Fazer upgrade
-                </button>
-              </div>
-
               {/* Seção: Personalizar a Ella Ribeiro */}
               <div>
                 <div className="text-[12px] font-semibold text-slate-400 px-3 mb-2">
@@ -378,21 +363,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   <div className="flex items-center justify-between p-3.5">
                     <div className="flex items-center gap-3">
-                      <PlusSquare className="w-4 h-4 text-slate-300" />
-                      <span className="text-xs font-medium text-white">Assinatura</span>
+                      <PlusSquare className="w-4 h-4 text-emerald-400" />
+                      <span className="text-xs font-medium text-white">Plano de Acesso</span>
                     </div>
-                    <span className="text-xs font-semibold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">
-                      {currentUser?.role === 'admin' ? 'Administrador' : 'Conta pessoal'}
+                    <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                      Gratuito e Ilimitado
                     </span>
                   </div>
-
-                  <button
-                    disabled title="Compras ainda não disponíveis"
-                    className="w-full flex items-center gap-3 p-3.5 hover:bg-white/[0.03] transition text-left"
-                  >
-                    <RotateCcw className="w-4 h-4 text-slate-300" />
-                    <span className="text-xs font-medium text-white">Restaurar compras</span>
-                  </button>
                 </div>
               </div>
 
@@ -1595,12 +1572,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <button
-                onClick={() => alert('Plano atual já possui isenção total de anúncios Decode Pro.')}
-                className="w-full p-3.5 rounded-2xl bg-[#1c1c1e] hover:bg-white/[0.04] border border-white/5 text-xs font-semibold text-white transition text-center"
-              >
-                Mudar de plano (Remover anúncios)
-              </button>
+              <div className="p-3.5 rounded-2xl bg-[#1c1c1e] border border-white/5 text-center">
+                <span className="text-xs font-medium text-emerald-400">
+                  ✨ Aplicativo 100% gratuito e sem custos adicionais
+                </span>
+              </div>
             </div>
           </div>
         )}

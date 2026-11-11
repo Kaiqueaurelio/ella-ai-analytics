@@ -191,7 +191,7 @@ export const App: React.FC = () => {
       (error) => {
         setIsStreaming(false);
         setStreamingToken('');
-        alert(`Erro de comunicação com Ella Ribeiro: ${error}`);
+        console.warn('Erro na transmissão:', error);
       },
       async (finalConvId) => {
         setIsStreaming(false);
