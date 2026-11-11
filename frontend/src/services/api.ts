@@ -10,7 +10,10 @@ import {
   User,
 } from '../types';
 
-const API_BASE = '/api';
+// In production, point this to the separately hosted Rust API (for example, a Render URL).
+// Local development keeps using Vite's /api proxy.
+const configuredApiBase = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL;
+const API_BASE = configuredApiBase?.trim().replace(/\\/+$/, '') || '/api';
 
 function getHeaders(extra: Record<string, string> = {}) {
   const token = localStorage.getItem('ella_token');
@@ -202,8 +205,11 @@ export const api = {
       });
 
       if (!res.ok) {
-        const detail = await res.text();
-        onError(`Erro ${res.status}: ${detail || res.statusText}`);
+        const detail = (await res.text()).trim();
+        const endpointHint = API_BASE === '/api'
+          ? ' A API ainda não está configurada neste ambiente. Configure VITE_API_BASE_URL com a URL pública do backend.'
+          : '';
+        onError(`Erro HTTP ${res.status}: ${detail || res.statusText || 'o servidor não retornou detalhes.'}${endpointHint}`);
         return;
       }
 
