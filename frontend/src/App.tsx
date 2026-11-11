@@ -8,6 +8,8 @@ import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { api } from './services/api';
+import { readAccount } from './services/account';
+import { supabase } from '../../src/integrations/supabase/client';
 import {
   AppSettings,
   AttachmentInfo,
@@ -27,16 +29,8 @@ export const App: React.FC = () => {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    try {
-      const saved = localStorage.getItem('ella_user');
-      const token = localStorage.getItem('ella_token');
-      return saved && token ? (JSON.parse(saved) as User) : null;
-    } catch {
-      localStorage.removeItem('ella_user');
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [accountLoading, setAccountLoading] = useState(true);
 
   const [settings, setSettings] = useState<AppSettings>({
     user_name: 'Kaique Aurélio',
@@ -69,38 +63,20 @@ export const App: React.FC = () => {
   // Carregamento inicial
   useEffect(() => {
     loadInitialData();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') setCurrentUser(null);
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        setTimeout(() => { void readAccount().then(setCurrentUser); }, 0);
+      }
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
   const loadInitialData = async () => {
-    const token = localStorage.getItem('ella_token');
-    let cachedUser: User | null = null;
-
     try {
-      const saved = localStorage.getItem('ella_user');
-      cachedUser = saved ? (JSON.parse(saved) as User) : null;
-    } catch {
-      localStorage.removeItem('ella_user');
-    }
-
-    if (!token) {
-      localStorage.removeItem('ella_user');
-      setCurrentUser(null);
-    } else {
-      if (cachedUser?.id && cachedUser?.email) setCurrentUser(cachedUser);
-      try {
-        const authenticatedUser = await api.getCurrentUser();
-        if (authenticatedUser) {
-          setCurrentUser(authenticatedUser);
-          localStorage.setItem('ella_user', JSON.stringify(authenticatedUser));
-        } else {
-          localStorage.removeItem('ella_token');
-          localStorage.removeItem('ella_user');
-          setCurrentUser(null);
-        }
-      } catch (error) {
-        console.error('Falha temporária ao validar a sessão:', error);
-        if (!cachedUser?.id) setCurrentUser(null);
-      }
+      setCurrentUser(await readAccount());
+    } finally {
+      setAccountLoading(false);
     }
 
     const results = await Promise.allSettled([
@@ -231,8 +207,15 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    await api.logout();
+    await supabase.auth.signOut();
+    localStorage.removeItem('ella_token');
+    localStorage.removeItem('ella_user');
     setCurrentUser(null);
+    setConversations([]);
+    setMessages([]);
+    setProjects([]);
+    setMemories([]);
+    setIsSettingsOpen(false);
     setIsAuthOpen(true);
   };
 
@@ -253,6 +236,7 @@ export const App: React.FC = () => {
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         currentUser={currentUser}
+        accountLoading={accountLoading}
         onLogout={handleLogout}
         projects={projects}
         activeProjectId={activeProjectId}
@@ -327,6 +311,7 @@ export const App: React.FC = () => {
           setIsMemoriesOpen(true);
         }}
         currentUser={currentUser}
+        onLogout={handleLogout}
         onUserUpdated={(updatedUser) => {
           setCurrentUser(updatedUser);
           localStorage.setItem('ella_user', JSON.stringify(updatedUser));
