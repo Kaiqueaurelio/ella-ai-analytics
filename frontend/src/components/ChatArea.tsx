@@ -18,6 +18,7 @@ import {
   Globe,
 } from 'lucide-react';
 import { Message, AttachmentInfo } from '../types';
+import { ELLA_AVATAR } from '../assets/ellaAvatar';
 
 interface ChatAreaProps {
   messages: Message[];
@@ -104,8 +105,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center px-4">
             {/* Ícone Minimalista Estilo Gemini Glow */}
             <div className="relative mb-6">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-600/20 via-indigo-500/20 to-sky-400/20 border border-white/10 flex items-center justify-center p-3 shadow-xl backdrop-blur-md">
-                <img src="/logo.svg" alt="Ella Ribeiro" className="w-8 h-8" />
+              <div className="w-20 h-20 rounded-full border-2 border-brand-400/40 overflow-hidden shadow-xl shadow-indigo-950/40">
+                <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="w-10 h-10 rounded-full object-cover ring-2 ring-brand-400/40 shadow-lg" />
               </div>
             </div>
 
@@ -207,7 +208,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 >
                   {!isUser && (
                     <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-sm flex-shrink-0 mt-0.5">
-                      <img src="/logo.svg" alt="Ella" className="w-full h-full" />
+                      <img src={ELLA_AVATAR} alt="Ella" className="w-full h-full rounded-full object-cover" />
                     </div>
                   )}
 
@@ -304,7 +305,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             {isStreaming && (
               <div className="flex gap-3 sm:gap-4 justify-start">
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-700 to-indigo-600 flex items-center justify-center p-1.5 shadow-md flex-shrink-0 mt-0.5 animate-pulse">
-                  <img src="/logo.svg" alt="Ella" className="w-full h-full" />
+                  <img src={ELLA_AVATAR} alt="Ella" className="w-full h-full" />
                 </div>
                 <div className="max-w-[85%] rounded-3xl p-4 sm:p-5 text-sm leading-relaxed text-slate-100">
                   <div className="flex items-center gap-1.5 mb-2 text-xs text-brand-300 font-semibold">
