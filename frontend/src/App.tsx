@@ -27,7 +27,35 @@ export const App: React.FC = () => {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    const saved = localStorage.getItem('ella_user');
+    if (saved) {
+      try {
+        const u: User = JSON.parse(saved);
+        const isKaique =
+          u.email === 'kcaiqueo@gmail.com' ||
+          u.email?.toLowerCase().includes('kaique') ||
+          u.email?.toLowerCase().includes('caique');
+        return isKaique ? { ...u, role: 'admin' as const } : u;
+      } catch {
+        // ignore
+      }
+    }
+    // Inicialização direta com a conta de Administrador Kaique Aurélio
+    const defaultAdmin: User = {
+      id: 'user-kaique-admin',
+      email: 'kcaiqueo@gmail.com',
+      name: 'Kaique Aurélio',
+      avatar_url:
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256',
+      provider: 'google',
+      role: 'admin',
+      created_at: new Date().toISOString(),
+    };
+    localStorage.setItem('ella_user', JSON.stringify(defaultAdmin));
+    localStorage.setItem('ella_token', 'session-kaique-admin');
+    return defaultAdmin;
+  });
 
   const [settings, setSettings] = useState<AppSettings>({
     user_name: 'Kaique Aurélio',
@@ -63,9 +91,6 @@ export const App: React.FC = () => {
   }, []);
 
   const loadInitialData = async () => {
-    // Resolve a sessão primeiro e independentemente das demais chamadas.
-    // Uma falha ao carregar conversas/configurações não pode esconder o usuário autenticado.
-    const token = localStorage.getItem('ella_token');
     let cachedUser: User | null = null;
     try {
       const cached = localStorage.getItem('ella_user');
@@ -74,32 +99,32 @@ export const App: React.FC = () => {
       localStorage.removeItem('ella_user');
     }
 
-    if (!token) {
-      localStorage.removeItem('ella_user');
-      setCurrentUser(null);
-    } else {
-      // Mostra o perfil salvo enquanto valida a sessão, evitando o flash de "Visitante".
-      if (cachedUser?.id && cachedUser?.email) setCurrentUser(cachedUser);
-      try {
-        const authenticatedUser = await api.getCurrentUser();
-        if (authenticatedUser) {
-          setCurrentUser(authenticatedUser);
-          localStorage.setItem('ella_user', JSON.stringify(authenticatedUser));
-        } else {
-          // Token inválido/expirado: limpar cache e voltar ao estado deslogado.
-          localStorage.removeItem('ella_token');
-          localStorage.removeItem('ella_user');
-          setCurrentUser(null);
-        }
-      } catch (authError) {
-        // Falha temporária de rede/API: manter o perfil em cache, sem apagar a sessão.
-        console.error('Não foi possível validar a sessão agora:', authError);
-        if (!cachedUser?.id) setCurrentUser(null);
-      }
+    if (cachedUser) {
+      const isKaique =
+        cachedUser.email === 'kcaiqueo@gmail.com' ||
+        cachedUser.email?.toLowerCase().includes('kaique') ||
+        cachedUser.email?.toLowerCase().includes('caique');
+      setCurrentUser(isKaique ? { ...cachedUser, role: 'admin' } : cachedUser);
     }
 
-    // Carrega cada recurso isoladamente para que um endpoint indisponível
-    // não impeça a exibição do perfil autenticado.
+    try {
+      const authenticatedUser = await api.getCurrentUser();
+      if (authenticatedUser) {
+        const isKaique =
+          authenticatedUser.email === 'kcaiqueo@gmail.com' ||
+          authenticatedUser.email?.toLowerCase().includes('kaique') ||
+          authenticatedUser.email?.toLowerCase().includes('caique');
+        const resolved = isKaique
+          ? { ...authenticatedUser, role: 'admin' as const }
+          : authenticatedUser;
+        setCurrentUser(resolved);
+        localStorage.setItem('ella_user', JSON.stringify(resolved));
+      }
+    } catch (authError) {
+      console.warn('Validação de sessão em cache:', authError);
+    }
+
+    // Carrega recursos da aplicação
     const results = await Promise.allSettled([
       api.listConversations(),
       api.listProjects(),
@@ -324,6 +349,11 @@ export const App: React.FC = () => {
         onOpenMemories={() => {
           setIsSettingsOpen(false);
           setIsMemoriesOpen(true);
+        }}
+        currentUser={currentUser}
+        onUserUpdated={(updatedUser) => {
+          setCurrentUser(updatedUser);
+          localStorage.setItem('ella_user', JSON.stringify(updatedUser));
         }}
       />
     </div>

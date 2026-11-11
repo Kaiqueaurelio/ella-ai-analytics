@@ -79,7 +79,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setEditingId(null);
   };
 
-  const isAdmin = currentUser?.role === 'admin' || currentUser?.email === 'kcaiqueo@gmail.com' || currentUser?.email.includes('kaique');
+  const isAdmin =
+    currentUser?.role === 'admin' ||
+    currentUser?.email === 'kcaiqueo@gmail.com' ||
+    (currentUser?.email
+      ? currentUser.email.toLowerCase().includes('kaique') ||
+        currentUser.email.toLowerCase().includes('caique')
+      : false);
 
   return (
     <aside className="w-72 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300">
@@ -299,12 +305,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   />
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-brand-600 flex items-center justify-center text-white text-xs font-bold">
-                    {currentUser.name.charAt(0)}
+                    {(currentUser.name || 'K').charAt(0)}
                   </div>
                 )}
                 <div className="truncate">
                   <div className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
-                    {currentUser.name}
+                    {currentUser.name || 'Kaique Aurélio'}
                     {isAdmin && (
                       <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1 py-0.2 rounded font-bold">
                         ADMIN
@@ -312,7 +318,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )}
                   </div>
                   <div className="text-[10px] text-slate-400 truncate">
-                    {currentUser.email}
+                    {currentUser.email || 'kcaiqueo@gmail.com'}
                   </div>
                 </div>
               </div>

@@ -164,6 +164,59 @@ pub struct AppSettings {
     pub cordiality: String,      // "Padrão" | "Formal" | "Casual"
     pub visual_responses: String,// "Padrão" | "Conciso" | "Detalhado"
     pub code_review_mode: bool,  // Revisão técnica de código
+
+    #[serde(default)]
+    pub nickname: Option<String>,
+    #[serde(default)]
+    pub occupation: Option<String>,
+    #[serde(default)]
+    pub about_you: Option<String>,
+    #[serde(default)]
+    pub phone_number: Option<String>,
+    #[serde(default)]
+    pub voice_name: Option<String>,
+    #[serde(default)]
+    pub voice_model: Option<String>,
+    #[serde(default)]
+    pub voice_language: Option<String>,
+    #[serde(default)]
+    pub auto_start_voice: Option<bool>,
+    #[serde(default)]
+    pub background_voice: Option<bool>,
+    #[serde(default)]
+    pub home_screen: Option<String>,
+    #[serde(default)]
+    pub app_language: Option<String>,
+    #[serde(default)]
+    pub auto_spell_check: Option<bool>,
+    #[serde(default)]
+    pub haptic_feedback: Option<bool>,
+    #[serde(default)]
+    pub auto_model_switch: Option<bool>,
+    #[serde(default)]
+    pub search_suggestions: Option<bool>,
+    #[serde(default)]
+    pub trending_searches: Option<bool>,
+    #[serde(default)]
+    pub auto_web_search: Option<bool>,
+    #[serde(default)]
+    pub reduce_sensitive_content: Option<bool>,
+    #[serde(default)]
+    pub dismiss_keyboard_on_send: Option<bool>,
+    #[serde(default)]
+    pub show_context_window: Option<bool>,
+    #[serde(default)]
+    pub continuation_behavior: Option<String>,
+    #[serde(default)]
+    pub wrap_code_diff: Option<bool>,
+    #[serde(default)]
+    pub live_activities: Option<String>,
+    #[serde(default)]
+    pub personalized_ads: Option<bool>,
+    #[serde(default)]
+    pub trust_contact_name: Option<String>,
+    #[serde(default)]
+    pub trust_contact_phone: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -183,6 +236,33 @@ impl Default for AppSettings {
             cordiality: "Padrão".to_string(),
             visual_responses: "Padrão".to_string(),
             code_review_mode: true,
+
+            nickname: Some("Kaka".to_string()),
+            occupation: Some("Engenheiro de Software".to_string()),
+            about_you: Some("Fundador da Decode Analytics, desenvolvedor líder.".to_string()),
+            phone_number: Some("+5511939222885".to_string()),
+            voice_name: Some("Sol".to_string()),
+            voice_model: Some("Live".to_string()),
+            voice_language: Some("português".to_string()),
+            auto_start_voice: Some(false),
+            background_voice: Some(true),
+            home_screen: Some("Chat".to_string()),
+            app_language: Some("português".to_string()),
+            auto_spell_check: Some(true),
+            haptic_feedback: Some(true),
+            auto_model_switch: Some(true),
+            search_suggestions: Some(true),
+            trending_searches: Some(true),
+            auto_web_search: Some(true),
+            reduce_sensitive_content: Some(false),
+            dismiss_keyboard_on_send: Some(true),
+            show_context_window: Some(false),
+            continuation_behavior: Some("Redirecionar".to_string()),
+            wrap_code_diff: Some(true),
+            live_activities: Some("Uma por computador remoto".to_string()),
+            personalized_ads: Some(true),
+            trust_contact_name: None,
+            trust_contact_phone: None,
         }
     }
 }
