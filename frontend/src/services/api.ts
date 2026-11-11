@@ -463,7 +463,7 @@ export const api = {
     onDone: (convId: string) => void
   ): Promise<void> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
 
     try {
       const res = await fetch(`${API_BASE}/chat`, {
@@ -472,8 +472,6 @@ export const api = {
         body: JSON.stringify(params),
         signal: controller.signal,
       });
-
-      clearTimeout(timeoutId);
 
       if (!res.ok) {
         const detail = (await res.text()).slice(0, 1200);
@@ -526,13 +524,16 @@ export const api = {
       buffer += decoder.decode();
       if (buffer.trim()) processFrame(buffer);
       if (!receivedDone) throw new Error('A conexão foi encerrada antes da conclusão da resposta.');
+      clearTimeout(timeoutId);
       onDone(convId);
     } catch (err: unknown) {
       clearTimeout(timeoutId);
       const message = err instanceof Error
         ? (err.name === 'AbortError'
-            ? 'A conexão com a Ella excedeu 30 segundos. Verifique se o backend está ativo.'
-            : err.message)
+            ? 'A resposta da Ella excedeu 120 segundos. O backend pode estar indisponível ou a NVIDIA pode não ter concluído a geração.'
+            : err instanceof TypeError && /fetch|network|load failed/i.test(err.message)
+              ? `Não foi possível alcançar a API da Ella em ${API_BASE}. Verifique se o serviço backend está publicado, ativo e com CORS configurado.`
+              : err.message)
         : 'Não foi possível obter uma resposta da Ella.';
       onError(message);
     }
