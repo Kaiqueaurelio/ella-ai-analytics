@@ -158,6 +158,8 @@ impl NvidiaNimProvider {
 
         let mut stream = res.bytes_stream();
         let mut buffer = String::new();
+        let mut received_content = false;
+        let mut stream_finished = false;
 
         while let Some(chunk_res) = stream.next().await {
             match chunk_res {
@@ -165,28 +167,46 @@ impl NvidiaNimProvider {
                     buffer.push_str(&String::from_utf8_lossy(&bytes));
 
                     while let Some(pos) = buffer.find('\n') {
-                        let line = buffer[..pos].trim().to_string();
+                        let line = buffer[..pos].trim_end_matches('\r').trim().to_string();
                         buffer = buffer[pos + 1..].to_string();
 
-                        if line.is_empty() {
+                        if line.is_empty() || line.starts_with(':') {
                             continue;
                         }
 
-                        if let Some(data) = line.strip_prefix("data: ") {
-                            let data = data.trim();
-                            if data == "[DONE]" {
-                                break;
-                            }
-                            if let Ok(chunk_json) = serde_json::from_str::<StreamChunk>(data) {
+                        // SSE permite "data:" com ou sem espaço depois dos dois-pontos.
+                        let Some(data) = line.strip_prefix("data:") else {
+                            continue;
+                        };
+                        let data = data.trim();
+
+                        if data == "[DONE]" {
+                            stream_finished = true;
+                            break;
+                        }
+
+                        match serde_json::from_str::<StreamChunk>(data) {
+                            Ok(chunk_json) => {
                                 if let Some(choice) = chunk_json.choices.first() {
                                     if let Some(token) = &choice.delta.content {
-                                        if sender.send(Ok(token.clone())).await.is_err() {
-                                            return; // Cliente desconectou
+                                        if !token.is_empty() {
+                                            received_content = true;
+                                            if sender.send(Ok(token.clone())).await.is_err() {
+                                                return;
+                                            }
                                         }
                                     }
                                 }
                             }
+                            Err(error) => {
+                                // Ignora eventos auxiliares não-JSON, mas não encerra o stream.
+                                tracing::debug!("Evento SSE ignorado: {}", error);
+                            }
                         }
+                    }
+
+                    if stream_finished {
+                        break;
                     }
                 }
                 Err(e) => {
@@ -196,6 +216,29 @@ impl NvidiaNimProvider {
                     return;
                 }
             }
+        }
+
+        // Alguns servidores encerram a conexão sem uma quebra de linha final.
+        let remaining = buffer.trim().trim_start_matches("data:").trim();
+        if !remaining.is_empty() && remaining != "[DONE]" {
+            if let Ok(chunk_json) = serde_json::from_str::<StreamChunk>(remaining) {
+                if let Some(choice) = chunk_json.choices.first() {
+                    if let Some(token) = &choice.delta.content {
+                        if !token.is_empty() {
+                            received_content = true;
+                            if sender.send(Ok(token.clone())).await.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if !received_content {
+            let _ = sender
+                .send(Err("A NVIDIA encerrou o fluxo sem retornar texto. Verifique o modelo e a disponibilidade da API.".to_string()))
+                .await;
         }
     }
 }
