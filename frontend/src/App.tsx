@@ -66,24 +66,35 @@ export const App: React.FC = () => {
     // Resolve a sessão primeiro e independentemente das demais chamadas.
     // Uma falha ao carregar conversas/configurações não pode esconder o usuário autenticado.
     const token = localStorage.getItem('ella_token');
+    let cachedUser: User | null = null;
+    try {
+      const cached = localStorage.getItem('ella_user');
+      cachedUser = cached ? (JSON.parse(cached) as User) : null;
+    } catch {
+      localStorage.removeItem('ella_user');
+    }
+
     if (!token) {
       localStorage.removeItem('ella_user');
       setCurrentUser(null);
     } else {
+      // Mostra o perfil salvo enquanto valida a sessão, evitando o flash de "Visitante".
+      if (cachedUser?.id && cachedUser?.email) setCurrentUser(cachedUser);
       try {
         const authenticatedUser = await api.getCurrentUser();
         if (authenticatedUser) {
           setCurrentUser(authenticatedUser);
           localStorage.setItem('ella_user', JSON.stringify(authenticatedUser));
         } else {
-          // Token inválido/expirado: não manter perfil em cache como se estivesse logado.
+          // Token inválido/expirado: limpar cache e voltar ao estado deslogado.
           localStorage.removeItem('ella_token');
           localStorage.removeItem('ella_user');
           setCurrentUser(null);
         }
       } catch (authError) {
-        console.error('Não foi possível validar a sessão:', authError);
-        setCurrentUser(null);
+        // Falha temporária de rede/API: manter o perfil em cache, sem apagar a sessão.
+        console.error('Não foi possível validar a sessão agora:', authError);
+        if (!cachedUser?.id) setCurrentUser(null);
       }
     }
 
