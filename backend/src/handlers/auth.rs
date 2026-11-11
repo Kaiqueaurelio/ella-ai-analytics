@@ -112,6 +112,40 @@ pub async fn logout(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Exclusão definitiva da conta e dados do usuário autenticado (Art. 18, VI da LGPD)
+pub async fn delete_current_user(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let auth_header = headers
+        .get("Authorization")
+        .and_then(|h| h.to_str().ok())
+        .ok_or((StatusCode::UNAUTHORIZED, "Token de autorização ausente".to_string()))?;
+
+    let token = auth_header
+        .strip_prefix("Bearer ")
+        .unwrap_or(auth_header)
+        .trim();
+
+    let user = state
+        .db
+        .get_user_by_session(token)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or((StatusCode::UNAUTHORIZED, "Sessão inválida ou expirada".to_string()))?;
+
+    state
+        .db
+        .delete_user(&user.id)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(json!({
+        "status": "success",
+        "message": "Conta e dados do titular excluídos definitivamente conforme Art. 18, VI da LGPD"
+    })))
+}
+
 pub async fn get_oauth_config() -> Json<serde_json::Value> {
     Json(json!({
         "google": {

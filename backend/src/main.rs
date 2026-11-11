@@ -67,7 +67,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/health", get(handlers::settings::health_check))
         // Autenticação (Google, Apple, Sessão)
         .route("/api/auth/social", post(handlers::auth::social_login))
-        .route("/api/auth/me", get(handlers::auth::get_current_user))
+        .route(
+            "/api/auth/me",
+            get(handlers::auth::get_current_user).delete(handlers::auth::delete_current_user),
+        )
         .route("/api/auth/logout", post(handlers::auth::logout))
         .route("/api/auth/config", get(handlers::auth::get_oauth_config))
         // Rotas Administrativas (Auditoria e Moderação - Apenas Administrador)

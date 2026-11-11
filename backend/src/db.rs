@@ -265,6 +265,16 @@ impl Database {
         Ok(())
     }
 
+    /// Exclusão definitiva de usuário e todos os dados vinculados (Art. 18, VI da LGPD)
+    pub async fn delete_user(&self, user_id: &str) -> Result<(), sqlx::Error> {
+        sqlx::query("PRAGMA foreign_keys = ON;").execute(&self.pool).await?;
+        sqlx::query("DELETE FROM users WHERE id = ?")
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     // --- Auditoria / Moderação de Segurança (Admin) ---
     pub async fn check_and_record_moderation(
         &self,

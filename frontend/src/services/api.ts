@@ -968,6 +968,17 @@ export const api = {
   },
 
   async deleteAllUserData(): Promise<void> {
+    // 1. Exclusão remota no backend (se usuário autenticado via API)
+    try {
+      await fetch(`${API_BASE}/auth/me`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+      });
+    } catch {
+      // ignore
+    }
+
+    // 2. Exclusão remota/local de conversas, memórias e projetos
     const conversations = await this.listConversations();
     for (const conv of conversations) {
       await this.deleteConversation(conv.id);
@@ -981,7 +992,7 @@ export const api = {
       await this.deleteProject(proj.id);
     }
 
-    // Limpeza de tokens, identificação e preferências
+    // 3. Limpeza de tokens, identificação, cookies e preferências locais
     try {
       localStorage.removeItem('ella_token');
       localStorage.removeItem('ella_user');
@@ -989,8 +1000,8 @@ export const api = {
       localStorage.removeItem('ella_conversations');
       localStorage.removeItem('ella_memories');
       localStorage.removeItem('ella_projects');
-      localStorage.removeItem('ella_consent_record');
-      localStorage.removeItem('ella_consent_log');
+      localStorage.removeItem('ella_consent_records');
+      localStorage.removeItem('ella_cookie_preferences');
     } catch {
       // ignore
     }
