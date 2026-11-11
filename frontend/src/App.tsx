@@ -63,17 +63,16 @@ export const App: React.FC = () => {
   }, []);
 
   const loadInitialData = async () => {
-    try {
-      // Verifica usuário local
-      const savedUserStr = localStorage.getItem('ella_user');
-      if (savedUserStr) {
-        try {
-          setCurrentUser(JSON.parse(savedUserStr));
-        } catch {
-          // ignore
-        }
-      }
+    // O estado autenticado é definido exclusivamente por uma sessão válida no backend.
+    // ella_user é apenas um cache visual e nunca deve manter uma sessão falsa/expirada.
+    const token = localStorage.getItem('ella_token');
 
+    if (!token) {
+      localStorage.removeItem('ella_user');
+      setCurrentUser(null);
+    }
+
+    try {
       const [user, convs, projs, mems, sett] = await Promise.all([
         api.getCurrentUser(),
         api.listConversations(),
@@ -84,20 +83,13 @@ export const App: React.FC = () => {
 
       if (user) {
         setCurrentUser(user);
-      } else if (!savedUserStr) {
-        // Inicializa com a conta de Administrador Kaique Aurélio (Decode Analytics)
-        const defaultAdmin: User = {
-          id: 'user-kaique-admin',
-          email: 'kcaiqueo@gmail.com',
-          name: 'Kaique Aurélio',
-          avatar_url:
-            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256',
-          provider: 'google',
-          role: 'admin',
-          created_at: new Date().toISOString(),
-        };
-        setCurrentUser(defaultAdmin);
-        localStorage.setItem('ella_user', JSON.stringify(defaultAdmin));
+        localStorage.setItem('ella_user', JSON.stringify(user));
+      } else {
+        // Token ausente, inválido ou expirado: remove o perfil antigo para não
+        // exibir um usuário em cache como se ainda estivesse autenticado.
+        localStorage.removeItem('ella_token');
+        localStorage.removeItem('ella_user');
+        setCurrentUser(null);
       }
 
       setConversations(convs);
@@ -275,7 +267,11 @@ export const App: React.FC = () => {
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
-        onLoginSuccess={(user) => setCurrentUser(user)}
+        onLoginSuccess={(user, token) => {
+          localStorage.setItem('ella_token', token);
+          localStorage.setItem('ella_user', JSON.stringify(user));
+          setCurrentUser(user);
+        }}
       />
 
       {/* Modal de Projetos & Continuidade */}
