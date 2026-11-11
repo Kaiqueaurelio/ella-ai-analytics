@@ -264,10 +264,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         src={currentUser.avatar_url}
                         alt={currentUser.name}
                         className="w-full h-full rounded-full object-cover"
+                        onError={(event) => { event.currentTarget.style.display = 'none'; }}
                       />
-                    ) : (
-                      <span>{(currentUser?.name || 'US').slice(0, 2).toUpperCase()}</span>
-                    )}
+                    ) : null}
+                    <span className="settings-initials">{(currentUser?.name || 'US').split(' ').map(part => part.charAt(0)).slice(0, 2).join('').toUpperCase()}</span>
                   </div>
                   <div className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[#1c1c1e] border border-white/20 flex items-center justify-center text-white shadow">
                     <Edit3 className="w-3 h-3 text-slate-300" />

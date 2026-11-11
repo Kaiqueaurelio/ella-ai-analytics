@@ -85,6 +85,8 @@ p code {
   --settings-active: #28ca55;
 }
 .ella-settings .settings-shell { background: var(--settings-background); color: var(--settings-text); }
+.ella-settings .settings-initials { position: absolute; pointer-events: none; font-size: 28px; }
+.ella-settings img { position: relative; z-index: 1; background: var(--settings-accent); }
 .ella-settings [class*="bg-[#1c1c1e]"] { background: var(--settings-surface); border: 0; border-radius: 24px; }
 .ella-settings [class*="bg-[#090b0e]"] { background: var(--settings-background); }
 .ella-settings [class*="bg-[#d946ef]"] { background: var(--settings-accent); }
