@@ -356,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="mt-2 pt-2 border-t border-white/[0.04] px-1 text-[10px] text-slate-500 leading-tight space-y-1">
           <div className="flex items-center justify-between font-mono text-[9px] text-slate-400">
             <span>Decode Analytics</span>
-            <span>CNPJ 54.321.987/0001-00</span>
+            <span>decoanalytics@outlook.com.br</span>
           </div>
           <div className="flex items-center justify-between text-slate-400">
             <button

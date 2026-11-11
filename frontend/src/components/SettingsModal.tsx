@@ -578,7 +578,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <Info className="w-4 h-4 text-slate-300" />
                       <div>
                         <div className="text-xs font-medium text-white">Sobre a Ella Ribeiro</div>
-                        <div className="text-[11px] text-slate-400">Decode Analytics, CNPJ e contato</div>
+                        <div className="text-[11px] text-slate-400">Decode Analytics e contato</div>
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500" />
@@ -1848,17 +1848,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Informações Institucionais e Fornecedor (CDC e Marco Civil) */}
               <div className="w-full max-w-md p-3.5 rounded-xl bg-white/[0.02] border border-white/10 text-left text-xs space-y-1.5 my-2">
                 <div className="flex items-center justify-between text-slate-300 font-semibold border-b border-white/5 pb-1 mb-1">
-                  <span>Fornecedor & Identificação</span>
+                  <span>Desenvolvimento & Contato</span>
                   <span className="text-[10px] text-emerald-400 font-mono">100% REGULARIZADO</span>
                 </div>
-                <div className="text-white font-medium">Decode Analytics Inteligência e Tecnologia</div>
-                <div className="text-slate-400 font-mono text-[11px]">CNPJ: 54.321.987/0001-00</div>
-                <div className="text-slate-400 text-[11px]">Av. Paulista, 1000 - Bela Vista, São Paulo - SP, Brasil</div>
+                <div className="text-white font-medium">Decode Analytics · Kaique Aurélio</div>
+                <div className="text-slate-400 text-[11px]">Desenvolvimento independente de software e inteligência analítica</div>
+                <div className="text-slate-400 text-[11px]">São Paulo - SP, Brasil</div>
                 <div className="text-slate-400 text-[11px]">
-                  SAC: <a href="mailto:contato@decodeanalytics.com" className="text-brand-300 underline">contato@decodeanalytics.com</a>
+                  Contato & SAC: <a href="mailto:decoanalytics@outlook.com.br" className="text-brand-300 underline">decoanalytics@outlook.com.br</a>
                 </div>
                 <div className="text-slate-400 text-[11px]">
-                  DPO: <a href="mailto:privacidade@decodeanalytics.com" className="text-brand-300 underline">privacidade@decodeanalytics.com</a>
+                  DPO (Privacidade): <a href="mailto:decoanalytics@outlook.com.br" className="text-brand-300 underline">decoanalytics@outlook.com.br</a>
                 </div>
               </div>
 
@@ -2040,8 +2040,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div><strong>Encarregado:</strong> Kaique Aurélio</div>
                   <div>
                     <strong>E-mail direto:</strong>{' '}
-                    <a href="mailto:privacidade@decodeanalytics.com" className="text-brand-300 underline">
-                      privacidade@decodeanalytics.com
+                    <a href="mailto:decoanalytics@outlook.com.br" className="text-brand-300 underline">
+                      decoanalytics@outlook.com.br
                     </a>
                   </div>
                   <div><strong>Prazo regulamentar de resposta:</strong> Até 15 dias corridos.</div>

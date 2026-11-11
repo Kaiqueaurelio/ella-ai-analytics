@@ -108,7 +108,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             }`}
           >
             <Building2 className="w-4 h-4 text-amber-400" />
-            Transparência & CDC (CNPJ e Contato)
+            Transparência & Contato (CDC e Suporte)
           </button>
 
           <button
@@ -270,8 +270,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   <div><strong>Organização:</strong> Decode Analytics Inteligência e Tecnologia</div>
                   <div>
                     <strong>E-mail direto do DPO:</strong>{' '}
-                    <a href="mailto:privacidade@decodeanalytics.com" className="text-brand-300 underline hover:text-brand-200">
-                      privacidade@decodeanalytics.com
+                    <a href="mailto:decoanalytics@outlook.com.br" className="text-brand-300 underline hover:text-brand-200">
+                      decoanalytics@outlook.com.br
                     </a>
                   </div>
                   <div><strong>Prazo regulamentar de resposta:</strong> Até 15 dias corridos (Art. 19, II da LGPD).</div>
@@ -341,51 +341,51 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           )}
 
           {/* ======================================================== */}
-          {/* ABA 3: TRANSPARÊNCIA & CDC (CNPJ E CONTATO)               */}
+          {/* ABA 3: TRANSPARÊNCIA & CONTATO (CDC E SUPORTE)            */}
           {/* ======================================================== */}
           {activeTab === 'consumer' && (
             <div className="space-y-6 animate-in fade-in duration-150">
               <section className="p-4 rounded-xl bg-amber-950/40 border border-amber-800/40">
                 <div className="flex items-center gap-2 text-amber-300 font-semibold mb-1">
                   <Building2 className="w-4 h-4" />
-                  Identificação do Fornecedor (Decreto nº 7.962/2013 e CDC)
+                  Identificação do Desenvolvedor (Decreto nº 7.962/2013 e CDC)
                 </div>
                 <p className="text-xs text-slate-300">
                   Em respeito ao Artigo 2º do Decreto do Comércio Eletrônico e ao Código de Defesa do Consumidor,
-                  disponibilizamos de forma clara e acessível todos os dados da entidade responsável pela plataforma.
+                  disponibilizamos de forma clara e acessível todos os dados da entidade e criador responsável pela plataforma.
                 </p>
               </section>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-2">
-                  <div className="text-slate-400 font-medium">Razão Social & Nome Fantasia</div>
-                  <div className="text-white font-bold text-sm">Decode Analytics Inteligência e Tecnologia</div>
+                  <div className="text-slate-400 font-medium">Desenvolvedor & Criador</div>
+                  <div className="text-white font-bold text-sm">Decode Analytics · Kaique Aurélio</div>
                   <div className="text-slate-400">Fundador & Desenvolvedor Líder: <strong>Kaique Aurélio</strong></div>
                 </div>
 
                 <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-2">
-                  <div className="text-slate-400 font-medium">Cadastro Nacional da Pessoa Jurídica</div>
-                  <div className="text-white font-mono font-bold text-sm">CNPJ: 54.321.987/0001-00</div>
-                  <div className="text-slate-400">Atividade: Desenvolvimento de software e IA</div>
+                  <div className="text-slate-400 font-medium">Natureza da Plataforma</div>
+                  <div className="text-white font-bold text-sm">Projeto de Software e IA</div>
+                  <div className="text-slate-400">Atividade: Desenvolvimento de Inteligência Artificial e Analytics</div>
                 </div>
 
                 <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-2">
                   <div className="text-slate-400 font-medium flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                    Endereço da Sede
+                    Localização & Sede
                   </div>
-                  <div className="text-white font-semibold">Av. Paulista, 1000 - Bela Vista</div>
-                  <div className="text-slate-400">São Paulo - SP, CEP 01310-100, Brasil</div>
+                  <div className="text-white font-semibold">São Paulo - SP, Brasil</div>
+                  <div className="text-slate-400">Operação e desenvolvimento em território nacional</div>
                 </div>
 
                 <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-2">
                   <div className="text-slate-400 font-medium flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5 text-amber-400" />
-                    Canais Oficiais de Atendimento (SAC)
+                    Canal Oficial de Atendimento (Suporte & SAC)
                   </div>
                   <div className="text-white font-semibold">
-                    <a href="mailto:contato@decodeanalytics.com" className="text-brand-300 underline">
-                      contato@decodeanalytics.com
+                    <a href="mailto:decoanalytics@outlook.com.br" className="text-brand-300 underline">
+                      decoanalytics@outlook.com.br
                     </a>
                   </div>
                   <div className="text-slate-400">Atendimento de segunda a sexta-feira, das 09h às 18h (BRT).</div>

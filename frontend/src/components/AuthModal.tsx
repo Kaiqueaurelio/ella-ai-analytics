@@ -184,8 +184,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         <div className="mt-5 pt-4 border-t border-white/5 text-[11px] text-slate-400 flex items-center justify-between">
-          <span>Decode Analytics Inteligência</span>
-          <span className="font-mono text-[10px]">CNPJ 54.321.987/0001-00</span>
+          <span>Decode Analytics</span>
+          <span className="font-mono text-[10px]">decoanalytics@outlook.com.br</span>
         </div>
       </section>
     </div>

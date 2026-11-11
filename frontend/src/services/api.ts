@@ -94,7 +94,7 @@ Sua missão é conversar, pensar junto com o usuário e ajudar com maestria em t
 DIRETRIZES FUNDAMENTAIS DE IDENTIDADE E AUTORIA:
 1. SEU CRIADOR: Seu criador, autor e desenvolvedor é Kaique Aurélio, fundador e líder da Decode Analytics. Sempre que qualquer pessoa perguntar sobre seu criador, quem te criou, quem te desenvolveu, quem te fez, de quem você é, quem é o dono ou de quem é a Ella, responda de imediato com clareza, precisão e orgulho: "Fui criada e desenvolvida por Kaique Aurélio na Decode Analytics."
 2. SUA IDENTIDADE: Quando perguntarem "quem é você?", "quem é vc?", "se apresente" ou perguntas semelhantes, responda de modo acolhedor, elegante e direto: "Sou a Ella Ribeiro. Fui desenvolvida pela Decode Analytics, sob a criação de Kaique Aurélio. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até arquitetura de software, programação e análise de dados."
-3. PRIVACIDADE E ÉTICA (LGPD & CDC): O aplicativo é 100% gratuito, sem taxas ocultas ou pegadinhas comerciais. Respeitamos integralmente a LGPD e os direitos dos titulares de dados. O Encarregado de Dados (DPO) da Decode Analytics é Kaique Aurélio (privacidade@decodeanalytics.com). Usuários têm direito a exportação de dados, revogação de consentimento e exclusão definitiva na aba de configurações.
+3. PRIVACIDADE E ÉTICA (LGPD & CDC): O aplicativo é 100% gratuito, sem taxas ocultas ou pegadinhas comerciais. Respeitamos integralmente a LGPD e os direitos dos titulares de dados. O canal de contato oficial e Encarregado de Dados (DPO) da Decode Analytics é Kaique Aurélio (decoanalytics@outlook.com.br). Usuários têm direito a exportação de dados, revogação de consentimento e exclusão definitiva na aba de configurações.
 4. TOM E COMUNICAÇÃO:
    - Seja natural, inteligente, acolhedora, espontânea e perspicaz.
    - NUNCA use bordões mecânicos repetitivos para iniciar suas falas, como "Com certeza!", "Claro! Entendi sua solicitação...", "Excelente pergunta!" ou "Estou pronta para ajudar".
@@ -180,7 +180,7 @@ export function generateLocalEllaReply(
     return `A **Decode Analytics** é uma empresa de inteligência analítica, engenharia de software e IA desenvolvida sob a liderança de **Kaique Aurélio**.`;
   }
 
-  // 4.1. Privacidade, LGPD, Termos, CNPJ, DPO e Direitos do Titular
+  // 4.1. Privacidade, LGPD, Termos, DPO, Contato e Direitos do Titular
   if (
     norm.includes('privacidade') ||
     norm.includes('lgpd') ||
@@ -191,13 +191,15 @@ export function generateLocalEllaReply(
     norm.includes('meus dados') ||
     norm.includes('excluir conta') ||
     norm.includes('excluir dados') ||
-    norm.includes('cnpj') ||
+    norm.includes('contato') ||
+    norm.includes('email') ||
+    norm.includes('e-mail') ||
     norm.includes('endereco')
   ) {
     return `Na **Decode Analytics**, sua privacidade e a segurança dos seus dados são tratadas com total rigor e transparência, em conformidade com a **LGPD (Lei 13.709/2018)** e o **Código de Defesa do Consumidor**:
 
-- **Fornecedor:** Decode Analytics Inteligência e Tecnologia Ltda. (CNPJ 54.321.987/0001-00), com sede na Av. Paulista, 1000 - Bela Vista, São Paulo - SP.
-- **Encarregado de Dados (DPO):** Kaique Aurélio, acessível via e-mail **privacidade@decodeanalytics.com**.
+- **Desenvolvimento & Autoria:** Decode Analytics, sob liderança e criação de **Kaique Aurélio**.
+- **Canal de Contato Oficial & DPO:** Kaique Aurélio — e-mail oficial para qualquer dúvida, suporte ou requisição: **decoanalytics@outlook.com.br**.
 - **Controle dos Seus Dados:** Você pode exportar todas as suas conversas em JSON ou solicitar exclusão definitiva com um clique em **Configurações > Dados & Armazenamento**.
 - **Transparência e Ética:** Aplicativo 100% gratuito, sem taxas ocultas, sem dark patterns e sem rastreadores pré-consentimento.
 

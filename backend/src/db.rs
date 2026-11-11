@@ -172,8 +172,9 @@ impl Database {
                 .await?;
             }
 
-            // Se o email pertencer ao Kaique Aurélio (kcaiqueo@gmail.com) ou domínio da Decode Analytics, garante privilégio de admin
-            let is_admin_email = email.to_lowercase() == "kcaiqueo@gmail.com"
+            // Se o email pertencer ao Kaique Aurélio (decoanalytics@outlook.com.br, kcaiqueo@gmail.com) ou equipe Decode Analytics, garante privilégio de admin
+            let is_admin_email = email.to_lowercase() == "decoanalytics@outlook.com.br"
+                || email.to_lowercase() == "kcaiqueo@gmail.com"
                 || email.to_lowercase().contains("kaique")
                 || email.ends_with("@decodeanalytics.com");
             if is_admin_email && user.role != "admin" {
@@ -192,7 +193,10 @@ impl Database {
 
         let id = Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
-        let is_admin = email.to_lowercase().contains("kaique") || email.ends_with("@decodeanalytics.com");
+        let is_admin = email.to_lowercase() == "decoanalytics@outlook.com.br"
+            || email.to_lowercase() == "kcaiqueo@gmail.com"
+            || email.to_lowercase().contains("kaique")
+            || email.ends_with("@decodeanalytics.com");
         let role = if is_admin { "admin" } else { "user" };
 
         sqlx::query(
