@@ -9,11 +9,14 @@ const configuredKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 // Never let missing deployment environment variables crash the entire React app
 // during module initialization. Auth is disabled until both values are provided.
 export const isSupabaseConfigured = Boolean(configuredUrl && configuredKey);
-const SUPABASE_URL = configuredUrl || 'https://placeholder.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = configuredKey || 'placeholder-anon-key';
+const SUPABASE_URL =
+  configuredUrl || 'https://syvbydkijawcpoflgykv.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY =
+  configuredKey || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.placeholder';
 
 
-function isNewSupabaseApiKey(value: string): boolean {
+function isNewSupabaseApiKey(value?: string): boolean {
+  if (!value) return false;
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
 }
 
@@ -32,7 +35,9 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
       headers.delete('Authorization');
     }
 
-    headers.set('apikey', supabaseKey);
+    if (supabaseKey) {
+      headers.set('apikey', supabaseKey);
+    }
     return fetch(input, { ...init, headers });
   };
 }

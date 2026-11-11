@@ -23,9 +23,9 @@ export async function readAccount(): Promise<User | null> {
   return {
     id: account.id,
     email: account.email || '',
-    name: account.user_metadata.full_name || account.user_metadata.name || account.email?.split('@')[0] || 'Minha conta',
-    avatar_url: account.user_metadata.avatar_url,
-    provider: account.app_metadata.provider || '',
+    name: account.user_metadata?.full_name || account.user_metadata?.name || account.email?.split('@')[0] || 'Minha conta',
+    avatar_url: account.user_metadata?.avatar_url,
+    provider: account.app_metadata?.provider || '',
     role: isAdmin === true ? 'admin' : 'user',
     created_at: account.created_at,
   };

@@ -63,13 +63,17 @@ export const App: React.FC = () => {
   // Carregamento inicial
   useEffect(() => {
     loadInitialData();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') setCurrentUser(null);
-      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-        setTimeout(() => { void readAccount().then(setCurrentUser); }, 0);
-      }
-    });
-    return () => subscription.unsubscribe();
+    try {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') setCurrentUser(null);
+        if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+          setTimeout(() => { void readAccount().then(setCurrentUser); }, 0);
+        }
+      });
+      return () => subscription?.unsubscribe();
+    } catch (e) {
+      console.warn('Falha na subscrição de auth:', e);
+    }
   }, []);
 
   const loadInitialData = async () => {
