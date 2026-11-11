@@ -11,10 +11,23 @@ import {
   User,
 } from '../types';
 
-// In production, point this to the separately hosted Rust API (for example, a Render URL).
-// Local development keeps using Vite's /api proxy.
+// The Rust backend exposes its routes under /api. A configured value may be either
+// the service origin (https://host) or the complete API base (https://host/api).
+// Local development keeps using Vite's /api proxy. The Render hostname below matches
+// the service declared in render.yaml and can still be overridden at build time.
 const configuredApiBase = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL;
-const API_BASE = configuredApiBase?.trim().replace(/\/+$/, '') || '/api';
+const DEFAULT_PRODUCTION_API = 'https://ella-ribeiro-api.onrender.com/api';
+
+function normalizeApiBase(value: string): string {
+  const trimmed = value.trim().replace(/\\/+$/, '');
+  if (!trimmed) return '/api';
+  if (trimmed === '/api' || trimmed.endsWith('/api')) return trimmed;
+  return `${trimmed}/api`;
+}
+
+const API_BASE = normalizeApiBase(
+  configuredApiBase || (import.meta.env?.PROD ? DEFAULT_PRODUCTION_API : '/api')
+);
 
 function getHeaders(extra: Record<string, string> = {}) {
   const token = localStorage.getItem('ella_token');
