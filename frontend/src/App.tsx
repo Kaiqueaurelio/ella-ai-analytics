@@ -192,6 +192,16 @@ export const App: React.FC = () => {
         setIsStreaming(false);
         setStreamingToken('');
         console.warn('Erro na transmissão:', error);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: 'error-' + Date.now(),
+            conversation_id: activeConversationId || '',
+            role: 'assistant',
+            content: `Não consegui concluir a resposta porque houve uma falha na conexão com meu serviço de IA. ${error} Tente novamente em instantes.`,
+            created_at: new Date().toISOString(),
+          },
+        ]);
       },
       async (finalConvId) => {
         setIsStreaming(false);
