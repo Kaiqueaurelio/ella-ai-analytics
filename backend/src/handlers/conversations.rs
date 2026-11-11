@@ -63,7 +63,7 @@ pub async fn create_conversation(
     let title = payload.title.unwrap_or_else(|| "Nova conversa".to_string());
     let model = payload
         .model
-        .unwrap_or_else(|| "meta/llama-3.1-70b-instruct".to_string());
+        .unwrap_or_else(|| "meta/llama-3.2-90b-vision-instruct".to_string());
 
     let conv = state
         .db

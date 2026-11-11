@@ -45,7 +45,7 @@ pub async fn chat_sync(
                 .chars()
                 .take(35)
                 .collect::<String>();
-            let model_name = "meta/llama-3.1-70b-instruct";
+            let model_name = "meta/llama-3.2-90b-vision-instruct";
             state
                 .db
                 .create_conversation(&new_id, &title, model_name)
@@ -83,7 +83,7 @@ pub async fn chat_sync(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     // Modelo gerenciado internamente pelo backend da Decode Analytics
-    let model = "meta/llama-3.1-70b-instruct";
+    let model = "meta/llama-3.2-90b-vision-instruct";
     let settings = state.db.get_settings().await.unwrap_or_default();
 
     let reply = state
@@ -127,7 +127,7 @@ pub async fn chat_stream(
     let conv_id = if is_new {
         let new_id = Uuid::new_v4().to_string();
         let title = payload.content.chars().take(35).collect::<String>();
-        let model_name = "meta/llama-3.1-70b-instruct";
+        let model_name = "meta/llama-3.2-90b-vision-instruct";
         state
             .db
             .create_conversation(&new_id, &title, model_name)
@@ -166,7 +166,7 @@ pub async fn chat_stream(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     // O modelo fica 100% gerenciado internamente pelo backend da Decode Analytics
-    let model = "meta/llama-3.1-70b-instruct".to_string();
+    let model = "meta/llama-3.2-90b-vision-instruct".to_string();
 
     let settings = state.db.get_settings().await.unwrap_or_default();
     let temperature = settings.temperature;

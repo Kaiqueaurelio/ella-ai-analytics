@@ -242,7 +242,7 @@ RESPONDA EXATAMENTE NO FORMATO JSON ABAIXO (sem markdown adicional, apenas JSON)
 
     let ai_response_text = state
         .provider
-        .chat_sync("meta/llama-3.1-70b-instruct", messages, 0.2)
+        .chat_sync("meta/llama-3.2-90b-vision-instruct", messages, 0.2)
         .await
         .unwrap_or_else(|_| {
             let lower = payload.content.to_lowercase();

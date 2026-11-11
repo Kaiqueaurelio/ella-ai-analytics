@@ -34,7 +34,7 @@ export const App: React.FC = () => {
 
   const [settings, setSettings] = useState<AppSettings>({
     user_name: 'Kaique Aurélio',
-    default_model: 'meta/llama-3.1-70b-instruct',
+    default_model: 'meta/llama-3.2-90b-vision-instruct',
     temperature: 0.7,
     custom_instructions: '',
     theme: 'dark',

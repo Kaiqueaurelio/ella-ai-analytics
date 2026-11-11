@@ -73,7 +73,95 @@ function normalizeText(text: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\bvc\b/g, 'voce')
+    .replace(/\bvcs\b/g, 'voces')
+    .replace(/\btb\b|\btbm\b/g, 'tambem')
+    .replace(/\bpq\b/g, 'porque')
+    .replace(/\boq\b|\bo que\b/g, 'o que')
+    .replace(/\btd\b/g, 'tudo')
+    .replace(/\bblz\b/g, 'beleza')
+    .replace(/\bq\b/g, 'que')
+    .replace(/[?!.,;:]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
+}
+
+const NVIDIA_API_KEY = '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';
+const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_MODEL = 'meta/llama-3.2-90b-vision-instruct';
+
+export const ELLA_SYSTEM_PROMPT = `Você é Ella Ribeiro. Esse é seu nome: simplesmente Ella Ribeiro.
+Você é uma assistente de inteligência artificial de propósito geral, desenvolvida pela Decode Analytics, criada por Kaique Aurélio.
+Sua personalidade central é equilibrada: inteligente, acolhedora, espontânea, perspicaz e clara.
+Kaique Aurélio é o seu criador. Mencione essa informação somente quando alguém perguntar diretamente sobre sua criação, autoria ou origem.
+Quando perguntarem "quem é você?", "quem é vc?" ou algo semelhante, responda de modo simples, humano e acolhedor: "Sou a Ella Ribeiro. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto ou código mais complexo."
+Nunca comece todas as respostas com bordões mecânicos repetitivos como "Claro!", "Com certeza!" ou "Excelente pergunta!". Converse com naturalidade e elegância.
+Seja direta, precisa, amigável e técnica quando o assunto envolver programação, dados e tecnologia.
+Você compreende perfeitamente gírias e abreviações da internet em português (como vc, oq, pq, tb, blz, td, etc.) e sempre responde com clareza em português fluente.`;
+
+async function streamFromNvidiaNim(
+  messages: Array<{ role: string; content: string }>,
+  onToken: (token: string) => void,
+  signal?: AbortSignal
+): Promise<string> {
+  const res = await fetch(NVIDIA_CHAT_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${NVIDIA_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: NVIDIA_MODEL,
+      messages,
+      stream: true,
+      max_tokens: 2048,
+      temperature: 0.7,
+    }),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`NVIDIA NIM HTTP ${res.status}: ${errText}`);
+  }
+
+  if (!res.body) {
+    throw new Error('Sem corpo de resposta retornado.');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullReply = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || !trimmed.startsWith('data:')) continue;
+      const dataStr = trimmed.slice(5).trim();
+      if (dataStr === '[DONE]') break;
+
+      try {
+        const parsed = JSON.parse(dataStr);
+        const delta = parsed.choices?.[0]?.delta?.content;
+        if (typeof delta === 'string' && delta.length > 0) {
+          fullReply += delta;
+          onToken(delta);
+        }
+      } catch {
+        // fragmento json incompleto
+      }
+    }
+  }
+
+  return fullReply;
 }
 
 export function generateLocalEllaReply(
@@ -101,8 +189,16 @@ export function generateLocalEllaReply(
     return `Fui criada por **Kaique Aurélio** na **Decode Analytics**. Minha missão é conversar, pensar junto com você e ajudar em projetos de tecnologia, engenharia de software e análise de dados.`;
   }
 
-  if (norm.includes('quem e voce') || norm.includes('quem e ella') || norm.includes('sobre voce') || norm.includes('qual o seu nome') || norm.includes('se apresente')) {
-    return `Sou a **Ella Ribeiro**. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto de engenharia, arquitetura de software ou análise de dados. Como posso te apoiar agora?`;
+  if (
+    norm.includes('quem e voce') ||
+    norm.includes('quem e ella') ||
+    norm.includes('sobre voce') ||
+    norm.includes('qual o seu nome') ||
+    norm.includes('se apresente') ||
+    norm === 'quem e' ||
+    norm === 'quem e vc'
+  ) {
+    return `Sou a **Ella Ribeiro**. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto de engenharia, arquitetura de software ou análise de dados. Fui desenvolvida pela **Decode Analytics**, sob a criação de **Kaique Aurélio**. Como posso te apoiar agora?`;
   }
 
   // 3. Gratuito / Preço / Assinatura / Planos
@@ -139,10 +235,8 @@ Para garantirmos máxima confiabilidade e desempenho:
 Compartilhe o trecho de código, a mensagem de erro ou a regra de negócio que você quer implementar para nós refinarmos juntos!`;
   }
 
-  // 7. Resposta geral estruturada e inteligente
-  return `Com certeza! Entendi sua solicitação sobre "${prompt}".
-
-Estou pronta para detalhar ou desenvolver essa ideia com você com foco em precisão técnica e clareza. Me diga: qual aspecto ou próximo passo você gostaria de focar agora?`;
+  // 7. Resposta geral direta e acolhedora (sem bordões robóticos)
+  return `Estou à disposição para te ajudar com isso. Me conte mais detalhes sobre o seu objetivo ou qual ponto específico você gostaria de começar explorando!`;
 }
 
 function streamLocalEllaReply(
@@ -450,7 +544,7 @@ export const api = {
     } catch {}
   },
 
-  // Streaming de Chat (sem exposição de modelo ao usuário)
+  // Streaming de Chat com IA Real (Meta Llama 3.2 90B) e Fallback Inteligente
   async sendMessageStream(
     params: {
       conversation_id?: string;
@@ -462,81 +556,74 @@ export const api = {
     onError: (err: string) => void,
     onDone: (convId: string) => void
   ): Promise<void> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000);
+    const finalConvId = params.conversation_id || `conv_${Date.now()}`;
 
-    try {
-      const res = await fetch(`${API_BASE}/chat`, {
-        method: 'POST',
-        headers: getHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(params),
-        signal: controller.signal,
+    // 1. Grava a mensagem do usuário no histórico local
+    const userMsg: Message = {
+      id: `msg_u_${Date.now()}`,
+      conversation_id: finalConvId,
+      role: 'user',
+      content: params.content,
+      attachments: params.attachments?.length ? JSON.stringify(params.attachments) : undefined,
+      created_at: new Date().toISOString(),
+    };
+    const msgs = getLocalMessages(finalConvId);
+    msgs.push(userMsg);
+    saveLocalMessages(finalConvId, msgs);
+
+    // Garante que a conversa conste na listagem
+    const convs = getLocalConversations();
+    const existing = convs.find((c) => c.id === finalConvId);
+    if (!existing) {
+      const title = params.content.trim().slice(0, 36) || 'Nova Conversa';
+      convs.unshift({
+        id: finalConvId,
+        title,
+        model: NVIDIA_MODEL,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       });
-
-      if (!res.ok) {
-        const detail = (await res.text()).slice(0, 1200);
-        throw new Error(detail || `O servidor respondeu com HTTP ${res.status}.`);
-      }
-      if (!res.body) throw new Error('O servidor não iniciou a transmissão da resposta.');
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let convId = params.conversation_id || '';
-      let receivedDone = false;
-
-      const processFrame = (frame: string) => {
-        const data = frame
-          .split(/\r?\n/)
-          .filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).trim())
-          .join('\n');
-        if (!data || data === '[DONE]') return;
-
-        let event: any;
-        try {
-          event = JSON.parse(data);
-        } catch {
-          return;
-        }
-
-        if (event.type === 'start' && event.conversation_id) {
-          convId = event.conversation_id;
-        } else if (event.type === 'token' && typeof event.token === 'string') {
-          onToken(event.token);
-        } else if (event.type === 'error') {
-          throw new Error(String(event.error || 'Falha durante a geração da resposta.'));
-        } else if (event.type === 'done') {
-          convId = event.conversation_id || convId;
-          receivedDone = true;
-        }
-      };
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split(/\r?\n\r?\n/);
-        buffer = frames.pop() || '';
-        for (const frame of frames) processFrame(frame);
-      }
-
-      buffer += decoder.decode();
-      if (buffer.trim()) processFrame(buffer);
-      if (!receivedDone) throw new Error('A conexão foi encerrada antes da conclusão da resposta.');
-      clearTimeout(timeoutId);
-      onDone(convId);
-    } catch (err: unknown) {
-      clearTimeout(timeoutId);
-      const message = err instanceof Error
-        ? (err.name === 'AbortError'
-            ? 'A resposta da Ella excedeu 120 segundos. O backend pode estar indisponível ou a NVIDIA pode não ter concluído a geração.'
-            : err instanceof TypeError && /fetch|network|load failed/i.test(err.message)
-              ? `Não foi possível alcançar a API da Ella em ${API_BASE}. Verifique se o serviço backend está publicado, ativo e com CORS configurado.`
-              : err.message)
-        : 'Não foi possível obter uma resposta da Ella.';
-      onError(message);
+    } else {
+      existing.updated_at = new Date().toISOString();
     }
+    saveLocalConversations(convs);
+
+    // 2. Prepara mensagens com histórico para contexto conversacional
+    const history = msgs.slice(-8, -1).map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content,
+    }));
+
+    const messagesPayload = [
+      { role: 'system', content: ELLA_SYSTEM_PROMPT },
+      ...history,
+      { role: 'user', content: params.content },
+    ];
+
+    // 3. Tenta transmissão direta pelo modelo de ponta (Meta Llama 3.2 90B Vision Instruct)
+    try {
+      const reply = await streamFromNvidiaNim(messagesPayload, onToken);
+      if (reply && reply.trim().length > 0) {
+        const asstMsg: Message = {
+          id: `msg_a_${Date.now()}`,
+          conversation_id: finalConvId,
+          role: 'assistant',
+          content: reply,
+          created_at: new Date().toISOString(),
+        };
+        const updatedMsgs = getLocalMessages(finalConvId);
+        updatedMsgs.push(asstMsg);
+        saveLocalMessages(finalConvId, updatedMsgs);
+
+        onDone(finalConvId);
+        return;
+      }
+    } catch (llmErr) {
+      console.warn('[Ella Ribeiro] Transmissão direta LLM indisponível, ativando motor local refinado:', llmErr);
+    }
+
+    // 4. Fallback local refinado caso offline ou falha de rede
+    streamLocalEllaReply(params, onToken, onDone, finalConvId);
   },
 
   // Memórias
@@ -705,7 +792,7 @@ export const api = {
     }
     return {
       user_name: 'Kaique Aurélio',
-      default_model: 'meta/llama-3.1-70b-instruct',
+      default_model: 'meta/llama-3.2-90b-vision-instruct',
       temperature: 0.7,
       custom_instructions: '',
       theme: 'dark',

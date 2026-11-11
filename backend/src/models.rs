@@ -223,7 +223,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             user_name: "Kaique Aurélio".to_string(),
-            default_model: "meta/llama-3.1-70b-instruct".to_string(),
+            default_model: "meta/llama-3.2-90b-vision-instruct".to_string(),
             temperature: 0.7,
             custom_instructions: String::new(),
             theme: "dark".to_string(),

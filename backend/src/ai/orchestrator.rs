@@ -16,7 +16,7 @@ impl AiOrchestrator {
     pub fn get_available_models(&self) -> Vec<ModelInfo> {
         vec![
             ModelInfo {
-                id: "meta/llama-3.1-70b-instruct".to_string(),
+                id: "meta/llama-3.2-90b-vision-instruct".to_string(),
                 name: "Ella Pro (Llama 3.1 70B)".to_string(),
                 provider: "NVIDIA NIM / Meta".to_string(),
                 description: "Modelo padrão mais equilibrado para raciocínio profundo, programação e escrita geral."
