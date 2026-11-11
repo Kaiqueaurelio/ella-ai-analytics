@@ -202,58 +202,85 @@ export const api = {
       });
 
       if (!res.ok) {
-        const text = await res.text();
-        onError(`Erro ${res.status}: ${text}`);
+        const detail = await res.text();
+        onError(`Erro ${res.status}: ${detail || res.statusText}`);
         return;
       }
 
-      const reader = res.body?.getReader();
-      if (!reader) {
-        onError('Stream indisponível');
+      if (!res.body) {
+        onError('O servidor não disponibilizou o fluxo de resposta.');
         return;
       }
 
+      const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       let convId = params.conversation_id || '';
+      let receivedToken = false;
+      let finished = false;
+
+      const processFrame = (frame: string): boolean => {
+        const data = frame
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trim())
+          .join('\n');
+
+        if (!data) return false;
+        if (data === '[DONE]') return false;
+
+        try {
+          const event = JSON.parse(data);
+          if (event.type === 'start' && event.conversation_id) {
+            convId = event.conversation_id;
+          } else if (event.type === 'token' && typeof event.token === 'string') {
+            if (event.token.length > 0) {
+              receivedToken = true;
+              onToken(event.token);
+            }
+          } else if (event.type === 'error') {
+            onError(String(event.error || 'Erro desconhecido durante a geração.'));
+            return true;
+          } else if (event.type === 'done') {
+            convId = event.conversation_id || convId;
+            finished = true;
+            return true;
+          }
+        } catch {
+          // Um frame incompleto será mantido no buffer até chegar o restante.
+        }
+        return false;
+      };
 
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || '';
 
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data:')) continue;
-
-          const jsonStr = trimmed.slice(5).trim();
-          if (!jsonStr) continue;
-
-          try {
-            const data = JSON.parse(jsonStr);
-            if (data.type === 'start') {
-              convId = data.conversation_id;
-            } else if (data.type === 'token') {
-              onToken(data.token);
-            } else if (data.type === 'error') {
-              onError(data.error);
-              return;
-            } else if (data.type === 'done') {
-              onDone(data.conversation_id || convId);
-              return;
-            }
-          } catch {
-            // fragmento parcial
+        for (const frame of frames) {
+          if (processFrame(frame)) {
+            await reader.cancel();
+            return;
           }
         }
       }
 
+      buffer += decoder.decode();
+      if (buffer.trim() && processFrame(buffer)) return;
+
+      if (!receivedToken) {
+        onError('A conexão terminou sem uma resposta da Ella. Tente novamente em instantes.');
+        return;
+      }
+
+      // Compatibilidade com servidores que encerram a conexão sem enviar "done".
       onDone(convId);
-    } catch (err: any) {
-      onError(err.message || 'Falha na comunicação de streaming');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Falha na comunicação de streaming';
+      onError(message);
     }
   },
 
