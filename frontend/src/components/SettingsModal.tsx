@@ -88,13 +88,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [settings, setSettings] = useState<AppSettings>(currentSettings);
 
   // Campos específicos sincronizados
-  const [nickname, setNickname] = useState(currentSettings.nickname || 'Kaka');
-  const [occupation, setOccupation] = useState(currentSettings.occupation || 'Engenheiro de Software');
+  const [nickname, setNickname] = useState(currentSettings.nickname || '');
+  const [occupation, setOccupation] = useState(currentSettings.occupation || '');
   const [aboutYou, setAboutYou] = useState(
-    currentSettings.about_you || 'Interesses em tecnologia, IA, produtos digitais e automação com alta performance.'
+    currentSettings.about_you || ''
   );
   const [selectedVoice, setSelectedVoice] = useState(currentSettings.voice_name || 'Sol');
-  const [voiceModel, setVoiceModel] = useState(currentSettings.voice_model || 'Live');
   const [voiceLanguage, setVoiceLanguage] = useState(currentSettings.voice_language || 'português');
   const [autoStartVoice, setAutoStartVoice] = useState(currentSettings.auto_start_voice || false);
   const [backgroundVoice, setBackgroundVoice] = useState(currentSettings.background_voice ?? true);
@@ -104,7 +103,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [appLanguage, setAppLanguage] = useState(currentSettings.app_language || 'português');
   const [autoSpellCheck, setAutoSpellCheck] = useState(currentSettings.auto_spell_check ?? true);
   const [hapticFeedback, setHapticFeedback] = useState(currentSettings.haptic_feedback ?? true);
-  const [autoModelSwitch, setAutoModelSwitch] = useState(currentSettings.auto_model_switch ?? true);
   const [searchSuggestions, setSearchSuggestions] = useState(currentSettings.search_suggestions ?? true);
   const [trendingSearches, setTrendingSearches] = useState(currentSettings.trending_searches ?? true);
   const [autoWebSearch, setAutoWebSearch] = useState(currentSettings.auto_web_search ?? true);
@@ -150,7 +148,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     setSettings(currentSettings);
+    setNickname(currentSettings.nickname || '');
+    setOccupation(currentSettings.occupation || '');
+    setAboutYou(currentSettings.about_you || '');
+    setSelectedVoice(currentSettings.voice_name || 'Sol');
   }, [currentSettings]);
+
+  useEffect(() => {
+    if (isOpen) { setCurrentScreen('main'); setScreenStack([]); }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -216,7 +222,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     { id: 'lovable', name: 'Lovable', desc: 'Deploy contínuo e sincronização de previews' },
     { id: 'notion', name: 'Notion', desc: 'Sincronização de documentos e bases de conhecimento' },
     { id: 'plugin_management', name: 'Plugin Management', desc: 'Gerenciamento de ferramentas adicionais' },
-    { id: 'supabase', name: 'Supabase', desc: 'Banco de dados relacional e infraestrutura em nuvem' },
+    { id: 'cloud', name: 'Lovable Cloud', desc: 'Banco de dados relacional e infraestrutura em nuvem' },
     { id: 'template_creator', name: 'Template Creator', desc: 'Criação e exportação de templates ágeis' },
     { id: 'ticktick', name: 'TickTick: To-Do List & Calendar', desc: 'Organização de tarefas e compromissos' },
     { id: 'trello', name: 'Trello', desc: 'Quadros Kanban e fluxo de trabalho visual' },
@@ -227,8 +233,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 select-none">
-      <div className="bg-[#090b0e] border border-white/10 rounded-none sm:rounded-[32px] w-full max-w-lg h-full sm:h-[88vh] flex flex-col shadow-2xl overflow-hidden text-slate-200 font-sans">
+    <div role="dialog" aria-modal="true" aria-label="Configurações da Ella Ribeiro" className="ella-settings fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 select-none">
+      <div className="settings-shell bg-[#090b0e] border border-white/10 rounded-none sm:rounded-[32px] w-full max-w-lg h-full sm:h-[88vh] flex flex-col shadow-2xl overflow-hidden text-slate-200 font-sans">
         
         {/* ========================================================== */}
         {/* TELA 1 & 15: MENU PRINCIPAL DE CONFIGURAÇÕES              */}
@@ -244,7 +250,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={onClose}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <X className="w-4 h-4" />
+                <X aria-label="Fechar configurações" className="w-4 h-4" />
               </button>
             </div>
 
@@ -268,10 +274,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
                 <div className="text-sm font-semibold text-white mt-2">
-                  {currentUser?.name || 'Kaique Aurélio'}
+                  {currentUser?.name || 'Visitante'}
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  {currentUser?.email || 'kcaiqueo@gmail.com'}
+                  {currentUser?.email || 'Não conectado'}
                 </div>
               </div>
 
@@ -282,7 +288,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   Tenha limites maiores e acesso a recursos avançados.
                 </div>
                 <button
-                  onClick={() => alert('Assinatura Decode Analytics Pro ativa com privilégios de Administrador!')}
+                  disabled title="Assinaturas ainda não disponíveis"
                   className="mt-3 py-2 px-4 rounded-full bg-white text-black font-semibold text-xs hover:bg-slate-200 transition active:scale-95 shadow"
                 >
                   Fazer upgrade
@@ -296,7 +302,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                   <button
-                    onClick={() => navigateTo('personalizacao')}
+                    onClick={onLogout}
                     className="w-full flex items-center justify-between p-3.5 hover:bg-white/[0.03] transition text-left"
                   >
                     <div className="flex items-center gap-3">
@@ -340,7 +346,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span className="text-xs font-medium text-white">E-mail</span>
                     </div>
                     <span className="text-xs text-slate-400 truncate max-w-[200px]">
-                      {currentUser?.email || 'kcaiqueo@gmail.com'}
+                      {currentUser?.email || 'Não conectado'}
                     </span>
                   </div>
 
@@ -350,7 +356,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span className="text-xs font-medium text-white">Número de telefone</span>
                     </div>
                     <span className="text-xs text-slate-400">
-                      {settings.phone_number || '+55 (11) 93922-2885'}
+                      {settings.phone_number || 'Não informado'}
                     </span>
                   </div>
 
@@ -363,7 +369,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span className="text-xs font-medium text-white">Trocar de conta</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                      <span>{currentUser?.name || 'Kaique Aurélio'}</span>
+                      <span>{currentUser?.name || 'Visitante'}</span>
                       <ChevronRight className="w-4 h-4 text-slate-500" />
                     </div>
                   </button>
@@ -374,12 +380,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span className="text-xs font-medium text-white">Assinatura</span>
                     </div>
                     <span className="text-xs font-semibold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">
-                      Decode Admin (Go)
+                      {currentUser?.role === 'admin' ? 'Administrador' : 'Conta pessoal'}
                     </span>
                   </div>
 
                   <button
-                    onClick={() => alert('Assinaturas e compras restauradas com sucesso.')}
+                    disabled title="Compras ainda não disponíveis"
                     className="w-full flex items-center gap-3 p-3.5 hover:bg-white/[0.03] transition text-left"
                   >
                     <RotateCcw className="w-4 h-4 text-slate-300" />
@@ -593,7 +599,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Memória</span>
               <div className="w-8" />
@@ -645,7 +651,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   onBlur={() => handleSave({ nickname })}
-                  placeholder="Kaka"
+                  placeholder="Como quer ser chamado?"
                   className="w-full bg-[#1c1c1e] border border-white/5 rounded-2xl px-4 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500"
                 />
               </div>
@@ -689,7 +695,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Plugins</span>
               <div className="w-8" />
@@ -712,13 +718,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Seção Adicionados */}
               <div>
-                <div className="text-xs font-semibold text-white px-1 mb-2">Adicionados</div>
+                <div className="text-xs font-semibold text-white px-1 mb-2">Disponíveis para configuração</div>
                 <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                   {filteredPlugins.map((plugin) => (
                     <div
                       key={plugin.id}
                       className="p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition cursor-pointer"
-                      onClick={() => alert(`Plugin ${plugin.name} ativado e pronto para uso.`)}
+                      onClick={() => alert(`${plugin.name}: conexão ainda não configurada.`)}
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs font-bold text-brand-300">
@@ -762,7 +768,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Geral</span>
               <div className="w-8" />
@@ -831,38 +837,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                     <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#34c759]"></div>
                   </label>
-                </div>
-              </div>
-
-              {/* Seção Inteligência (Modelo fica estilizado sem expor o modelo bruto) */}
-              <div>
-                <div className="text-xs font-semibold text-slate-400 px-1 mb-2">Inteligência</div>
-                <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
-                  <div className="p-3.5 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Modelo</span>
-                    <span className="text-xs text-slate-400">Ella Intelligence 6 ⬍</span>
-                  </div>
-
-                  <div className="p-3.5 flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-semibold text-white">Troca automática</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        Use inteligência mais avançada para perguntas complexas
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={autoModelSwitch}
-                        onChange={(e) => {
-                          setAutoModelSwitch(e.target.checked);
-                          handleSave({ auto_model_switch: e.target.checked });
-                        }}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#34c759]"></div>
-                    </label>
-                  </div>
                 </div>
               </div>
 
@@ -942,7 +916,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Notificações</span>
               <div className="w-8" />
@@ -965,12 +939,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div
                     key={label}
                     className="p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition cursor-pointer"
-                    onClick={() => alert(`Preferências de "${label}" atualizadas.`)}
+                    
                   >
                     <span className="text-xs font-semibold text-white">{label}</span>
                     <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                      <span>{val}</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                      <select aria-label={`Notificações: ${label}`} value={settings.notification_preferences?.[label] || val}
+                        onChange={(e) => handleSave({ notification_preferences: { ...settings.notification_preferences, [label]: e.target.value } })}
+                        className="bg-transparent max-w-[190px]">
+                        {['Desativadas', 'E-mail', 'Notificações', 'Notificações e E-mail'].map(option => <option key={option}>{option}</option>)}
+                      </select>
                     </div>
                   </div>
                 ))}
@@ -989,7 +966,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Voz</span>
               <div className="w-8" />
@@ -1008,20 +985,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </button>
 
-                <div className="p-3.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white">Modelo</span>
-                  <select
-                    value={voiceModel}
-                    onChange={(e) => {
-                      setVoiceModel(e.target.value);
-                      handleSave({ voice_model: e.target.value });
-                    }}
-                    className="bg-transparent text-xs text-slate-300 focus:outline-none cursor-pointer"
-                  >
-                    <option value="Live">Live</option>
-                    <option value="Standard">Standard</option>
-                  </select>
-                </div>
+              </div>
               </div>
 
               <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
@@ -1108,7 +1072,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Escolher voz</span>
               <div className="w-8" />
@@ -1162,7 +1126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Controles parentais</span>
               <div className="w-8" />
@@ -1170,14 +1134,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="flex-1 overflow-y-auto p-4 space-y-5">
               <div className="text-xs text-slate-300 leading-relaxed px-1">
-                Pais e adolescentes podem vincular contas de outros membros da família. Assim, os pais e responsáveis contam com ferramentas para ajustar certos recursos, definir limites e adicionar proteções que funcionem para todo mundo.{' '}
+                Vínculo de contas familiares ainda não disponível.{' '}
                 <span className="text-brand-400 underline cursor-pointer">Saiba mais</span>
               </div>
 
               <div>
                 <div className="text-xs font-semibold text-white px-1 mb-2">Membros da família</div>
                 <button
-                  onClick={() => alert('Convite de vínculo familiar pronto para envio por e-mail.')}
+                  disabled title="Vínculo familiar ainda não disponível"
                   className="w-full p-4 rounded-2xl bg-[#1c1c1e] hover:bg-white/[0.02] border border-white/5 flex items-center justify-between transition text-left"
                 >
                   <span className="text-xs font-semibold text-brand-400">Adicionar membro da família</span>
@@ -1198,7 +1162,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Contato de confiança</span>
               <div className="w-8" />
@@ -1208,7 +1172,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
                 <p>Com um contato de confiança, fica mais fácil receber ajuda de alguém que conhece você bem.</p>
                 <p>
-                  No futuro, se você conversar com a Ella Ribeiro sobre temas sensíveis de um modo que indique um risco grave à sua segurança, poderemos notificar automaticamente seu contato de confiança para que ele entre em contato com você. Para participar, ele deve ter 18 anos ou mais.{' '}
+                  O contato é salvo neste dispositivo. Alertas automáticos e envio de mensagens ainda não estão disponíveis.{' '}
                   <span className="text-brand-400 underline cursor-pointer">Saiba mais</span>
                 </p>
 
@@ -1271,7 +1235,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Proteção</span>
               <div className="w-8" />
@@ -1313,7 +1277,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Controle remoto</span>
               <div className="w-8" />
@@ -1449,7 +1413,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Armazenamento</span>
               <div className="w-8" />
@@ -1507,7 +1471,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Controles de anúncios</span>
               <div className="w-8" />
@@ -1592,7 +1556,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <X className="w-4 h-4" />
+                <X aria-label="Fechar configurações" className="w-4 h-4" />
               </button>
             </div>
 
@@ -1679,7 +1643,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Personalização</span>
               <div className="w-8" />
@@ -1789,7 +1753,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Sobre</span>
               <div className="w-8" />
@@ -1821,7 +1785,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Segurança e login</span>
               <div className="w-8" />
@@ -1834,7 +1798,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="text-xs font-semibold text-white">Autenticação de dois fatores (2FA)</div>
                     <div className="text-[11px] text-slate-400">Proteja sua conta com verificação em duas etapas</div>
                   </div>
-                  <span className="text-xs text-emerald-400 font-medium">Ativo</span>
+                  <span className="text-xs text-slate-400 font-medium">Não verificado</span>
                 </div>
 
                 <div className="p-3.5 flex items-center justify-between">
@@ -1859,7 +1823,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={navigateBack}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft aria-label="Voltar" className="w-4 h-4" />
               </button>
               <span className="text-sm font-semibold text-white">Controles de dados</span>
               <div className="w-8" />
