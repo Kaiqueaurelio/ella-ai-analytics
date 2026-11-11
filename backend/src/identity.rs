@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn memory_is_context_not_infallible_truth() {
         assert!(ELLA_SYSTEM_PROMPT.contains("memórias como contexto auxiliar, não como verdade infalível"));
-        assert!(ELLA_SYSTEM_PROMPT.contains("Diferencie fatos confirmados, informações fornecidas pelo usuário, hipóteses e inferências"));
+        assert!(ELLA_SYSTEM_PROMPT.contains("diferencie fatos confirmados, informações fornecidas pelo usuário, hipóteses e inferências"));
     }
 
     #[test]
