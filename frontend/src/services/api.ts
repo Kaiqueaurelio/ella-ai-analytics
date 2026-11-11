@@ -45,15 +45,16 @@ export const api = {
   async getCurrentUser(): Promise<User | null> {
     const token = localStorage.getItem('ella_token');
     if (!token) return null;
-    try {
-      const res = await fetch(`${API_BASE}/auth/me`, {
-        headers: getHeaders(),
-      });
-      if (!res.ok) return null;
-      return res.json();
-    } catch {
-      return null;
+
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      headers: getHeaders(),
+    });
+
+    if (res.status === 401 || res.status === 403) return null;
+    if (!res.ok) {
+      throw new Error(`Não foi possível validar a sessão (HTTP ${res.status}).`);
     }
+    return res.json();
   },
 
   async logout(): Promise<void> {
