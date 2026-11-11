@@ -111,10 +111,23 @@ p code {
 .account-dialog p { color: var(--settings-muted); }
 .account-close { position: absolute; right: 0; top: 0; }
 .account-provider { background: var(--settings-surface); border: 1px solid var(--settings-line); padding: 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
-@media (max-width: 639px) {
-  .ella-sidebar { width: 210px; }
+@media (max-width: 767px) {
+  .ella-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 70; width: min(86vw, 340px); max-width: 340px; height: 100dvh; padding-bottom: env(safe-area-inset-bottom); transform: translateX(-105%); transition: transform 220ms ease; box-shadow: 24px 0 60px rgba(0,0,0,.38); will-change: transform; }
+  .ella-sidebar.is-open { transform: translateX(0); }
+  .ella-sidebar-close, .ella-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; color: #c4b5fd; background: rgba(255,255,255,.06); }
+  .ella-mobile-backdrop { position: fixed; inset: 0; z-index: 60; border: 0; background: rgba(0,0,0,.62); backdrop-filter: blur(2px); }
+  .ella-chat-composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .ella-chat-textarea { min-height: 112px; max-height: 38dvh; font-size: 17px; line-height: 1.55; touch-action: pan-y; }
   .ella-settings .settings-shell { height: 100dvh; max-width: none; border: 0; }
   .ella-settings .settings-shell > div > div:first-child { padding: 24px; min-height: 88px; border: 0; }
   .ella-settings .overflow-y-auto { padding-left: 24px; padding-right: 24px; }
+}
+@media (min-width: 768px) {
+  .ella-sidebar { position: relative; width: 18rem; transform: none; }
+  .ella-sidebar-close, .ella-menu-toggle { display: none; }
+}
+@media (max-width: 380px) {
+  .ella-chat-composer { padding-left: 8px; padding-right: 8px; }
+  .ella-chat-textarea { font-size: 16px; min-height: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .gemini-aura { animation: none; } }

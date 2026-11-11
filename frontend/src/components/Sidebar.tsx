@@ -37,6 +37,8 @@ interface SidebarProps {
   onSelectProject: (id: string | null) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -59,6 +61,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectProject,
   searchQuery,
   setSearchQuery,
+  isOpen = false,
+  onClose,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -85,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isAdmin = currentUser?.role === 'admin';
 
   return (
-    <aside className="ella-sidebar w-72 shrink-0 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300">
+    <aside className={"ella-sidebar w-72 shrink-0 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300 " + (isOpen ? "is-open" : "")}>
       {/* Cabeçalho Minimalista no padrão GPT/Gemini */}
       <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -108,12 +112,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </p>
           </div>
         </div>
+        <button type="button" onClick={onClose} className="ella-sidebar-close" aria-label="Fechar menu"><X className="w-5 h-5" /></button>
       </div>
 
       {/* Botão Nova Conversa Minimalista estilo GPT */}
       <div className="p-3">
         <button
-          onClick={onNewConversation}
+          onClick={() => { onNewConversation(); onClose?.(); }}
           className="w-full flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white font-medium text-xs transition duration-150 active:scale-[0.99]"
         >
           <span className="flex items-center gap-2">
@@ -186,7 +191,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <div
                 key={conv.id}
-                onClick={() => onSelectConversation(conv.id)}
+                onClick={() => { onSelectConversation(conv.id); onClose?.(); }}
                 className={`group relative flex items-center justify-between p-2.5 rounded-lg text-xs cursor-pointer transition-all ${
                   isActive
                     ? 'bg-brand-950/60 text-white border border-brand-800/50'

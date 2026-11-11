@@ -13,13 +13,19 @@ export async function readAccount(): Promise<User | null> {
     }
   }
 
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
-  const account = data.user;
-  const { data: isAdmin } = await supabase.rpc('has_role', {
+  // Primeiro restaura a sessão persistida pelo OAuth. getUser() pode falhar
+  // temporariamente em redes móveis mesmo quando o callback já salvou a sessão.
+  const { data: sessionData } = await supabase.auth.getSession();
+  const sessionUser = sessionData.session?.user;
+  if (!sessionUser) return null;
+
+  const { data: verifiedData, error: userError } = await supabase.auth.getUser();
+  const account = !userError && verifiedData.user ? verifiedData.user : sessionUser;
+  const { data: isAdmin, error: roleError } = await supabase.rpc('has_role', {
     _user_id: account.id,
     _role: 'admin',
   });
+  if (roleError) console.warn('Não foi possível consultar o perfil administrativo:', roleError);
   return {
     id: account.id,
     email: account.email || '',

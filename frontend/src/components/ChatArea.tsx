@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   Sparkles,
+  Menu,
   Copy,
   Check,
   Code2,
@@ -27,6 +28,7 @@ interface ChatAreaProps {
   onQuickPrompt: (prompt: string) => void;
   onRegenerateLast?: () => void;
   activeProjectName?: string;
+  onToggleSidebar?: () => void;
 }
 
 export const ChatArea: React.FC<ChatAreaProps> = ({
@@ -36,6 +38,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onQuickPrompt,
   onRegenerateLast,
   activeProjectName,
+  onToggleSidebar,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -73,8 +76,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-[#0d0f12] overflow-hidden">
       {/* Barra Superior Discreta e Elegante (Estilo ChatGPT com Marca Decode Analytics) */}
-      <header className="h-13 border-b border-white/[0.05] px-6 py-3 flex items-center justify-between bg-[#11141a]/60 backdrop-blur-xl z-10">
-        <div className="flex items-center gap-3">
+      <header className="min-h-[52px] border-b border-white/[0.05] px-3 sm:px-6 py-2 sm:py-3 flex items-center justify-between bg-[#11141a]/60 backdrop-blur-xl z-10">
+        <div className="flex items-center gap-3 min-w-0">
+          <button type="button" onClick={onToggleSidebar} className="ella-menu-toggle" aria-label="Abrir ou fechar menu"><Menu className="w-5 h-5" /></button>
           <div className="w-8 h-8 rounded-full overflow-hidden border border-white/15 shadow-sm bg-slate-900 flex-shrink-0">
             <img
               src={ELLA_AVATAR}

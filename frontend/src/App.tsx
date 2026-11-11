@@ -59,21 +59,23 @@ export const App: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // Carregamento inicial
+  // Escuta o ciclo completo do Supabase OAuth, inclusive a sessão restaurada após o redirect.
   useEffect(() => {
-    loadInitialData();
-    try {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-        if (event === 'SIGNED_OUT') setCurrentUser(null);
-        if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-          setTimeout(() => { void readAccount().then(setCurrentUser); }, 0);
-        }
-      });
-      return () => subscription?.unsubscribe();
-    } catch (e) {
-      console.warn('Falha na subscrição de auth:', e);
-    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') { setCurrentUser(null); setAccountLoading(false); return; }
+      if (event === 'INITIAL_SESSION' && !session) { setCurrentUser(null); setAccountLoading(false); return; }
+      if (session?.user && ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) {
+        Promise.resolve().then(() => readAccount()).then((user) => {
+          setCurrentUser(user);
+          if (user) setIsAuthOpen(false);
+        }).catch((error) => console.error('Falha ao sincronizar a conta autenticada:', error))
+          .finally(() => setAccountLoading(false));
+      }
+    });
+    void loadInitialData();
+    return () => subscription.unsubscribe();
   }, []);
 
   const loadInitialData = async () => {
@@ -236,7 +238,8 @@ export const App: React.FC = () => {
   const activeProject = projects.find((p) => p.id === activeProjectId);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0d0f12] text-slate-100 font-sans">
+    <div className="flex h-[100dvh] w-screen overflow-hidden bg-[#0d0f12] text-slate-100 font-sans">
+      {isSidebarOpen && <button type="button" aria-label="Fechar menu" className="ella-mobile-backdrop" onClick={() => setIsSidebarOpen(false)} />}
       <Sidebar
         conversations={conversations}
         activeConversationId={activeConversationId}
@@ -257,15 +260,18 @@ export const App: React.FC = () => {
         onSelectProject={setActiveProjectId}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
       />
 
-      <main className="flex-1 flex flex-col h-full overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <ChatArea
           messages={messages}
           streamingToken={streamingToken}
           isStreaming={isStreaming}
           onQuickPrompt={(prompt) => handleSendMessage(prompt, [])}
           activeProjectName={activeProject?.name}
+          onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
         />
 
         <ChatInput

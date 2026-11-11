@@ -82,7 +82,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="p-4 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19] to-transparent">
+    <div className="ella-chat-composer p-3 sm:p-4 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19] to-transparent">
       <div className="max-w-3xl mx-auto">
         {/* Lista de Anexos Prontos para Envio */}
         {attachments.length > 0 && (
@@ -117,7 +117,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onChange={(e) => setContent(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="w-full bg-transparent px-3 pt-1.5 pb-2 text-sm text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[44px] max-h-[200px] leading-relaxed"
+            className="ella-chat-textarea w-full bg-transparent px-3 pt-2 pb-3 text-base text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[88px] max-h-[220px] leading-relaxed"
           />
 
           <div className="flex items-center justify-between pt-1 px-1">
