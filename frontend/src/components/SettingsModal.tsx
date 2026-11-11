@@ -94,6 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     currentSettings.about_you || ''
   );
   const [selectedVoice, setSelectedVoice] = useState(currentSettings.voice_name || 'Sol');
+  const [voiceModel, setVoiceModel] = useState(currentSettings.voice_model || 'Live');
   const [voiceLanguage, setVoiceLanguage] = useState(currentSettings.voice_language || 'português');
   const [autoStartVoice, setAutoStartVoice] = useState(currentSettings.auto_start_voice || false);
   const [backgroundVoice, setBackgroundVoice] = useState(currentSettings.background_voice ?? true);
@@ -103,6 +104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [appLanguage, setAppLanguage] = useState(currentSettings.app_language || 'português');
   const [autoSpellCheck, setAutoSpellCheck] = useState(currentSettings.auto_spell_check ?? true);
   const [hapticFeedback, setHapticFeedback] = useState(currentSettings.haptic_feedback ?? true);
+  const [autoModelSwitch, setAutoModelSwitch] = useState(currentSettings.auto_model_switch ?? true);
   const [searchSuggestions, setSearchSuggestions] = useState(currentSettings.search_suggestions ?? true);
   const [trendingSearches, setTrendingSearches] = useState(currentSettings.trending_searches ?? true);
   const [autoWebSearch, setAutoWebSearch] = useState(currentSettings.auto_web_search ?? true);
@@ -643,9 +645,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* Campo: Seu apelido */}
+              {/* Campo: Como gostaria que a Ella te chamasse? */}
               <div>
-                <label className="block text-xs font-semibold text-white px-1 mb-1.5">Seu apelido</label>
+                <label className="block text-xs font-semibold text-white px-1 mb-1.5">
+                  Como gostaria que a Ella te chamasse?
+                </label>
                 <input
                   type="text"
                   value={nickname}
@@ -656,22 +660,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              {/* Campo: Sua ocupação */}
+              {/* Campo: Qual é o seu trabalho? */}
               <div>
-                <label className="block text-xs font-semibold text-white px-1 mb-1.5">Sua ocupação</label>
+                <label className="block text-xs font-semibold text-white px-1 mb-1.5">
+                  Qual é o seu trabalho?
+                </label>
                 <input
                   type="text"
                   value={occupation}
                   onChange={(e) => setOccupation(e.target.value)}
                   onBlur={() => handleSave({ occupation })}
-                  placeholder="Engenheiro, estudante, etc."
+                  placeholder="Engenheiro de Software"
                   className="w-full bg-[#1c1c1e] border border-white/5 rounded-2xl px-4 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500"
                 />
               </div>
 
-              {/* Campo: Mais sobre você */}
+              {/* Campo: O que mais a Ella deveria saber sobre você? */}
               <div>
-                <label className="block text-xs font-semibold text-white px-1 mb-1.5">Mais sobre você</label>
+                <label className="block text-xs font-semibold text-white px-1 mb-1.5">
+                  O que mais a Ella deveria saber sobre você?
+                </label>
                 <textarea
                   rows={4}
                   value={aboutYou}
@@ -800,7 +808,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Card Idioma, Ortografia e Resposta Tátil */}
               <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                 <div className="p-3.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white">Idioma do aplicativo</span>
+                  <span className="text-xs font-semibold text-white">Idioma do app</span>
                   <div className="flex items-center gap-1 text-xs text-slate-400">
                     <span>{appLanguage}</span>
                     <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
@@ -808,7 +816,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div className="p-3.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white">Corrigir ortografia automaticamente</span>
+                  <span className="text-xs font-semibold text-white">Correção ortográfica automática</span>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
@@ -824,7 +832,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div className="p-3.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white">Resposta tátil</span>
+                  <span className="text-xs font-semibold text-white">Feedback tátil</span>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
@@ -840,6 +848,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* Seção Inteligência (Modelo fica estilizado sem expor o modelo bruto) */}
+              <div>
+                <div className="text-xs font-semibold text-slate-400 px-1 mb-2">Inteligência</div>
+                <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
+                  <div className="p-3.5 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white">Modelo</span>
+                    <span className="text-xs text-slate-400">Ella Intelligence 6 ⬍</span>
+                  </div>
+
+                  <div className="p-3.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-semibold text-white">Alternar inteligência automaticamente</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        Use inteligência mais avançada para perguntas complexas
+                      </div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={autoModelSwitch}
+                        onChange={(e) => {
+                          setAutoModelSwitch(e.target.checked);
+                          handleSave({ auto_model_switch: e.target.checked });
+                        }}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#34c759]"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
               {/* Seção Sugestões */}
               <div>
                 <div className="text-xs font-semibold text-slate-400 px-1 mb-2">Sugestões</div>
@@ -861,7 +900,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="p-3.5 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Buscas em alta</span>
+                    <span className="text-xs font-semibold text-white">Pesquisas em alta</span>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
                         type="checkbox"
@@ -883,7 +922,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="text-xs font-semibold text-slate-400 px-1 mb-2">Usar automaticamente</div>
                 <div className="p-4 rounded-2xl bg-[#1c1c1e] border border-white/5 flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-semibold text-white">Busca na web</div>
+                    <div className="text-xs font-semibold text-white">Busca automática na web</div>
                     <div className="text-[11px] text-slate-400 mt-0.5">
                       Pesquise na web informações em tempo real.
                     </div>
@@ -985,11 +1024,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </button>
 
+                <div className="p-3.5 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white">Modelo de voz</span>
+                  <select
+                    value={voiceModel}
+                    onChange={(e) => {
+                      setVoiceModel(e.target.value);
+                      handleSave({ voice_model: e.target.value });
+                    }}
+                    className="bg-transparent text-xs text-slate-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="Live">Live</option>
+                    <option value="Padrão">Padrão</option>
+                  </select>
+                </div>
               </div>
 
               <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                 <div className="p-3.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white">Idioma</span>
+                  <span className="text-xs font-semibold text-white">Idioma da fala</span>
                   <select
                     value={voiceLanguage}
                     onChange={(e) => {
@@ -1006,9 +1059,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div
                   className="p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition cursor-pointer"
-                  onClick={() => alert('Nenhum histórico de ditado gravado localmente.')}
+                  onClick={() => alert('Nenhum histórico de fala gravado localmente.')}
                 >
-                  <span className="text-xs font-semibold text-white">Histórico de ditados</span>
+                  <span className="text-xs font-semibold text-white">Histórico de falas</span>
                   <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
                 </div>
               </div>
@@ -1016,9 +1069,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                 <div className="p-3.5 flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-semibold text-white">Iniciar com Voz</div>
+                    <div className="text-xs font-semibold text-white">Início automático da voz</div>
                     <div className="text-[11px] text-slate-400">
-                      Abrir a Voz automaticamente ao abrir a Ella Ribeiro.
+                      Inicia a conversa por voz imediatamente ao abrir o modo de voz.
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
@@ -1133,7 +1186,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="flex-1 overflow-y-auto p-4 space-y-5">
               <div className="text-xs text-slate-300 leading-relaxed px-1">
-                Vínculo de contas familiares ainda não disponível.{' '}
+                Configurar a supervisão dos pais para os membros mais jovens da família. Pais e adolescentes podem vincular contas de outros membros da família. Assim, os pais e responsáveis contam com ferramentas para ajustar certos recursos, definir limites e adicionar proteções que funcionem para todo mundo.{' '}
                 <span className="text-brand-400 underline cursor-pointer">Saiba mais</span>
               </div>
 
@@ -1169,7 +1222,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="flex-1 overflow-y-auto p-5 flex flex-col justify-between">
               <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
-                <p>Com um contato de confiança, fica mais fácil receber ajuda de alguém que conhece você bem.</p>
+                <p>
+                  Adicione alguém de sua confiança para que possamos entrar em contato se acharmos que você corre risco iminente de dano. Não compartilharemos seus chats com essa pessoa.
+                </p>
+                <p>
+                  Com um contato de confiança, fica mais fácil receber ajuda de alguém que conhece você bem.
+                </p>
                 <p>
                   O contato é salvo neste dispositivo. Alertas automáticos e envio de mensagens ainda não estão disponíveis.{' '}
                   <span className="text-brand-400 underline cursor-pointer">Saiba mais</span>
@@ -1290,9 +1348,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <div className="flex items-center gap-2.5">
                   <div className="w-6 h-6 rounded-full bg-[#d946ef] flex items-center justify-center text-[10px] font-bold text-white">
-                    US
+                    KA
                   </div>
-                  <span className="text-xs font-semibold text-white">Perfil</span>
+                  <div>
+                    <div className="text-xs font-semibold text-white">Perfil</div>
+                    <div className="text-[10px] text-slate-400">MacBook Pro de Kaique</div>
+                  </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-500" />
               </div>
@@ -1314,7 +1375,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="text-xs font-semibold text-slate-400 px-1 mb-2">Composer</div>
                 <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                   <div className="p-3.5 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Dispensar teclado após enviar</span>
+                    <span className="text-xs font-semibold text-white">Ocultar teclado ao enviar</span>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
                         type="checkbox"
@@ -1330,7 +1391,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="p-3.5 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Mostrar uso da janela de contexto</span>
+                    <span className="text-xs font-semibold text-white">Janela de contexto (mostrar uso)</span>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
                         type="checkbox"
@@ -1383,7 +1444,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="p-3.5 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white">Atividades ao Vivo</span>
+                    <span className="text-xs font-semibold text-white">Live Activities</span>
                     <select
                       value={liveActivities}
                       onChange={(e) => {
@@ -1484,7 +1545,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="p-3.5 flex items-center justify-between hover:bg-white/[0.02] transition cursor-pointer"
                     onClick={() => alert('Histórico de recomendações zerado.')}
                   >
-                    <span className="text-xs font-semibold text-white">Histórico</span>
+                    <span className="text-xs font-semibold text-white">Histórico de anúncios</span>
                     <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
                   </div>
 
@@ -1538,7 +1599,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => alert('Plano atual já possui isenção total de anúncios Decode Pro.')}
                 className="w-full p-3.5 rounded-2xl bg-[#1c1c1e] hover:bg-white/[0.04] border border-white/5 text-xs font-semibold text-white transition text-center"
               >
-                Alterar plano para remover anúncios
+                Mudar de plano (Remover anúncios)
               </button>
             </div>
           </div>
@@ -1598,7 +1659,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div className="p-3.5 flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-semibold text-white">Balance o celular para informar um bug</div>
+                    <div className="text-xs font-semibold text-white">Balance o celular para informar um bug (Chacoalhar para relatar)</div>
                     <div className="text-[10px] text-slate-500">Alterne para desabilitar</div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
