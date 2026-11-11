@@ -254,18 +254,28 @@ export const api = {
 
   async getCurrentUser(): Promise<User | null> {
     const token = localStorage.getItem('ella_token');
-    if (!token) return null;
+    if (!token) {
+      const saved = localStorage.getItem('ella_user');
+      return saved ? JSON.parse(saved) : null;
+    }
 
-    const res = await fetch(`${API_BASE}/auth/me`, {
-      headers: getHeaders(),
-    });
+    try {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        headers: getHeaders(),
+      });
 
-    if (res.status === 401 || res.status === 403) return null;
-    if (!res.ok) throw new Error(`Falha ao validar sessão (${res.status})`);
+      if (res.status === 401 || res.status === 403) return null;
+      if (res.ok) {
+        const user: User = await res.json();
+        localStorage.setItem('ella_user', JSON.stringify(user));
+        return user;
+      }
+    } catch {
+      // ignore
+    }
 
-    const user: User = await res.json();
-    localStorage.setItem('ella_user', JSON.stringify(user));
-    return user;
+    const saved = localStorage.getItem('ella_user');
+    return saved ? JSON.parse(saved) : null;
   },
 
   async logout(): Promise<void> {
@@ -452,14 +462,38 @@ export const api = {
     onError: (err: string) => void,
     onDone: (convId: string) => void
   ): Promise<void> {
-    try {
-      const res = await fetch(`${API_BASE}/chat`, {
-        method: 'POST',
-        headers: getHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(params),
-      });
+    const isCloudPreviewWithoutBackend =
+      !configuredApiBase &&
+      typeof window !== 'undefined' &&
+      (window.location.hostname.includes('lovable') ||
+        window.location.hostname.includes('webcontainer') ||
+        window.location.hostname.includes('stackblitz') ||
+        window.location.hostname.includes('vercel.app') ||
+        window.location.hostname.includes('pages.dev'));
 
-      // Se o backend estiver indisponível ou retornar erro (ex: 500 em preview Lovable), ativa o motor local inteligente
+    if (isCloudPreviewWithoutBackend) {
+      console.info('[Ella Ribeiro] Ambiente de preview sem backend remoto configurado. Ativando motor inteligente da Ella instantaneamente.');
+      streamLocalEllaReply(params, onToken, onDone);
+      return;
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2500);
+
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE}/chat`, {
+          method: 'POST',
+          headers: getHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(params),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      // Se o backend estiver indisponível ou retornar erro (ex: 500), ativa o motor local inteligente
       if (!res.ok) {
         console.warn(`[Ella Ribeiro] Backend retornou status ${res.status}. Utilizando motor de processamento local.`);
         streamLocalEllaReply(params, onToken, onDone);
