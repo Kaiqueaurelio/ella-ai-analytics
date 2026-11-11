@@ -28,33 +28,14 @@ export const App: React.FC = () => {
 
   const [memories, setMemories] = useState<Memory[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem('ella_user');
-    if (saved) {
-      try {
-        const u: User = JSON.parse(saved);
-        const isKaique =
-          u.email === 'kcaiqueo@gmail.com' ||
-          u.email?.toLowerCase().includes('kaique') ||
-          u.email?.toLowerCase().includes('caique');
-        return isKaique ? { ...u, role: 'admin' as const } : u;
-      } catch {
-        // ignore
-      }
+    try {
+      const saved = localStorage.getItem('ella_user');
+      const token = localStorage.getItem('ella_token');
+      return saved && token ? (JSON.parse(saved) as User) : null;
+    } catch {
+      localStorage.removeItem('ella_user');
+      return null;
     }
-    // Inicialização direta com a conta de Administrador Kaique Aurélio
-    const defaultAdmin: User = {
-      id: 'user-kaique-admin',
-      email: 'kcaiqueo@gmail.com',
-      name: 'Kaique Aurélio',
-      avatar_url:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256',
-      provider: 'google',
-      role: 'admin',
-      created_at: new Date().toISOString(),
-    };
-    localStorage.setItem('ella_user', JSON.stringify(defaultAdmin));
-    localStorage.setItem('ella_token', 'session-kaique-admin');
-    return defaultAdmin;
   });
 
   const [settings, setSettings] = useState<AppSettings>({
@@ -91,40 +72,37 @@ export const App: React.FC = () => {
   }, []);
 
   const loadInitialData = async () => {
+    const token = localStorage.getItem('ella_token');
     let cachedUser: User | null = null;
+
     try {
-      const cached = localStorage.getItem('ella_user');
-      cachedUser = cached ? (JSON.parse(cached) as User) : null;
+      const saved = localStorage.getItem('ella_user');
+      cachedUser = saved ? (JSON.parse(saved) as User) : null;
     } catch {
       localStorage.removeItem('ella_user');
     }
 
-    if (cachedUser) {
-      const isKaique =
-        cachedUser.email === 'kcaiqueo@gmail.com' ||
-        cachedUser.email?.toLowerCase().includes('kaique') ||
-        cachedUser.email?.toLowerCase().includes('caique');
-      setCurrentUser(isKaique ? { ...cachedUser, role: 'admin' } : cachedUser);
-    }
-
-    try {
-      const authenticatedUser = await api.getCurrentUser();
-      if (authenticatedUser) {
-        const isKaique =
-          authenticatedUser.email === 'kcaiqueo@gmail.com' ||
-          authenticatedUser.email?.toLowerCase().includes('kaique') ||
-          authenticatedUser.email?.toLowerCase().includes('caique');
-        const resolved = isKaique
-          ? { ...authenticatedUser, role: 'admin' as const }
-          : authenticatedUser;
-        setCurrentUser(resolved);
-        localStorage.setItem('ella_user', JSON.stringify(resolved));
+    if (!token) {
+      localStorage.removeItem('ella_user');
+      setCurrentUser(null);
+    } else {
+      if (cachedUser?.id && cachedUser?.email) setCurrentUser(cachedUser);
+      try {
+        const authenticatedUser = await api.getCurrentUser();
+        if (authenticatedUser) {
+          setCurrentUser(authenticatedUser);
+          localStorage.setItem('ella_user', JSON.stringify(authenticatedUser));
+        } else {
+          localStorage.removeItem('ella_token');
+          localStorage.removeItem('ella_user');
+          setCurrentUser(null);
+        }
+      } catch (error) {
+        console.error('Falha temporária ao validar a sessão:', error);
+        if (!cachedUser?.id) setCurrentUser(null);
       }
-    } catch (authError) {
-      console.warn('Validação de sessão em cache:', authError);
     }
 
-    // Carrega recursos da aplicação
     const results = await Promise.allSettled([
       api.listConversations(),
       api.listProjects(),
@@ -134,13 +112,10 @@ export const App: React.FC = () => {
 
     if (results[0].status === 'fulfilled') setConversations(results[0].value);
     else console.error('Falha ao carregar conversas:', results[0].reason);
-
     if (results[1].status === 'fulfilled') setProjects(results[1].value);
     else console.error('Falha ao carregar projetos:', results[1].reason);
-
     if (results[2].status === 'fulfilled') setMemories(results[2].value);
     else console.error('Falha ao carregar memórias:', results[2].reason);
-
     if (results[3].status === 'fulfilled') setSettings(results[3].value);
     else console.error('Falha ao carregar configurações:', results[3].reason);
   };
@@ -258,6 +233,7 @@ export const App: React.FC = () => {
   const handleLogout = async () => {
     await api.logout();
     setCurrentUser(null);
+    setIsAuthOpen(true);
   };
 
   const activeProject = projects.find((p) => p.id === activeProjectId);
