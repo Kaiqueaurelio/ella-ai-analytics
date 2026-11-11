@@ -144,4 +144,5 @@ export interface AppSettings {
   personalized_ads?: boolean;
   trust_contact_name?: string;
   trust_contact_phone?: string;
+  notification_preferences?: Record<string, string>;
 }
