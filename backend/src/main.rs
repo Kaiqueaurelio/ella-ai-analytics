@@ -42,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = Database::new(&database_url).await?;
 
     let api_key = std::env::var("NVIDIA_API_KEY")
-        .unwrap_or_else(|_| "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".to_string());
+        .map_err(|_| "NVIDIA_API_KEY não configurada. Defina a variável de ambiente antes de iniciar o backend.")?;
     let base_url = std::env::var("NVIDIA_BASE_URL")
         .unwrap_or_else(|_| "https://integrate.api.nvidia.com/v1".to_string());
 
