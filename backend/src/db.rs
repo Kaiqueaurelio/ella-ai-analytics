@@ -157,6 +157,21 @@ impl Database {
             .await?;
 
         if let Some(user) = existing {
+            // Atualiza o perfil existente com os dados mais recentes recebidos no login.
+            // Isso evita que um nome antigo (por exemplo, "Visitante") continue aparecendo.
+            // Não substitui o nome por valores vazios ou pelo placeholder genérico.
+            if !name.trim().is_empty() && !name.trim().eq_ignore_ascii_case("visitante") {
+                sqlx::query(
+                    "UPDATE users SET name = ?, avatar_url = COALESCE(?, avatar_url), provider = ? WHERE id = ?",
+                )
+                .bind(name.trim())
+                .bind(avatar_url)
+                .bind(provider)
+                .bind(&user.id)
+                .execute(&self.pool)
+                .await?;
+            }
+
             // Se o email pertencer ao Kaique Aurélio (kcaiqueo@gmail.com) ou domínio da Decode Analytics, garante privilégio de admin
             let is_admin_email = email.to_lowercase() == "kcaiqueo@gmail.com"
                 || email.to_lowercase().contains("kaique")
@@ -166,12 +181,13 @@ impl Database {
                     .bind(&user.id)
                     .execute(&self.pool)
                     .await?;
-                return Ok(User {
-                    role: "admin".to_string(),
-                    ..user
-                });
             }
-            return Ok(user);
+
+            // Busca novamente para retornar o perfil já atualizado (incluindo role e avatar).
+            return sqlx::query_as::<_, User>("SELECT * FROM users WHERE id = ?")
+                .bind(&user.id)
+                .fetch_one(&self.pool)
+                .await;
         }
 
         let id = Uuid::new_v4().to_string();
