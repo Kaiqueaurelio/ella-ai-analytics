@@ -462,122 +462,79 @@ export const api = {
     onError: (err: string) => void,
     onDone: (convId: string) => void
   ): Promise<void> {
-    const isCloudPreviewWithoutBackend =
-      !configuredApiBase &&
-      typeof window !== 'undefined' &&
-      (window.location.hostname.includes('lovable') ||
-        window.location.hostname.includes('webcontainer') ||
-        window.location.hostname.includes('stackblitz') ||
-        window.location.hostname.includes('vercel.app') ||
-        window.location.hostname.includes('pages.dev'));
-
-    if (isCloudPreviewWithoutBackend) {
-      console.info('[Ella Ribeiro] Ambiente de preview sem backend remoto configurado. Ativando motor inteligente da Ella instantaneamente.');
-      streamLocalEllaReply(params, onToken, onDone);
-      return;
-    }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: getHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(params),
+        signal: controller.signal,
+      });
 
-      let res: Response;
-      try {
-        res = await fetch(`${API_BASE}/chat`, {
-          method: 'POST',
-          headers: getHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify(params),
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      clearTimeout(timeoutId);
 
-      // Se o backend estiver indisponível ou retornar erro (ex: 500), ativa o motor local inteligente
       if (!res.ok) {
-        console.warn(`[Ella Ribeiro] Backend retornou status ${res.status}. Utilizando motor de processamento local.`);
-        streamLocalEllaReply(params, onToken, onDone);
-        return;
+        const detail = (await res.text()).slice(0, 1200);
+        throw new Error(detail || `O servidor respondeu com HTTP ${res.status}.`);
       }
-
-      if (!res.body) {
-        streamLocalEllaReply(params, onToken, onDone);
-        return;
-      }
+      if (!res.body) throw new Error('O servidor não iniciou a transmissão da resposta.');
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       let convId = params.conversation_id || '';
-      let receivedToken = false;
-      let finished = false;
+      let receivedDone = false;
 
-      const processFrame = (frame: string): boolean => {
+      const processFrame = (frame: string) => {
         const data = frame
-          .split(/\r?\n/)
+          .split(/\\r?\\n/)
           .filter((line) => line.startsWith('data:'))
           .map((line) => line.slice(5).trim())
-          .join('\n');
+          .join('\\n');
+        if (!data || data === '[DONE]') return;
 
-        if (!data) return false;
-        if (data === '[DONE]') return false;
-
+        let event: any;
         try {
-          const event = JSON.parse(data);
-          if (event.type === 'start' && event.conversation_id) {
-            convId = event.conversation_id;
-          } else if (event.type === 'token' && typeof event.token === 'string') {
-            if (event.token.length > 0) {
-              receivedToken = true;
-              onToken(event.token);
-            }
-          } else if (event.type === 'error') {
-            if (!receivedToken) {
-              streamLocalEllaReply(params, onToken, onDone);
-              return true;
-            }
-            onError(String(event.error || 'Erro desconhecido durante a geração.'));
-            return true;
-          } else if (event.type === 'done') {
-            convId = event.conversation_id || convId;
-            finished = true;
-            return true;
-          }
+          event = JSON.parse(data);
         } catch {
-          // Um frame incompleto será mantido no buffer até chegar o restante.
+          return;
         }
-        return false;
+
+        if (event.type === 'start' && event.conversation_id) {
+          convId = event.conversation_id;
+        } else if (event.type === 'token' && typeof event.token === 'string') {
+          onToken(event.token);
+        } else if (event.type === 'error') {
+          throw new Error(String(event.error || 'Falha durante a geração da resposta.'));
+        } else if (event.type === 'done') {
+          convId = event.conversation_id || convId;
+          receivedDone = true;
+        }
       };
 
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
-
         buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split(/\r?\n\r?\n/);
+        const frames = buffer.split(/\\r?\\n\\r?\\n/);
         buffer = frames.pop() || '';
-
-        for (const frame of frames) {
-          if (processFrame(frame)) {
-            await reader.cancel();
-            return;
-          }
-        }
+        for (const frame of frames) processFrame(frame);
       }
 
       buffer += decoder.decode();
-      if (buffer.trim() && processFrame(buffer)) return;
-
-      if (!receivedToken) {
-        streamLocalEllaReply(params, onToken, onDone);
-        return;
-      }
-
-      // Compatibilidade com servidores que encerram a conexão sem enviar "done".
+      if (buffer.trim()) processFrame(buffer);
+      if (!receivedDone) throw new Error('A conexão foi encerrada antes da conclusão da resposta.');
       onDone(convId);
     } catch (err: unknown) {
-      console.warn('[Ella Ribeiro] Conexão remota indisponível. Utilizando motor local:', err);
-      streamLocalEllaReply(params, onToken, onDone);
+      clearTimeout(timeoutId);
+      const message = err instanceof Error
+        ? (err.name === 'AbortError'
+            ? 'A conexão com a Ella excedeu 30 segundos. Verifique se o backend está ativo.'
+            : err.message)
+        : 'Não foi possível obter uma resposta da Ella.';
+      onError(message);
     }
   },
 
