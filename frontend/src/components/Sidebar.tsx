@@ -29,6 +29,7 @@ interface SidebarProps {
   onOpenAdmin: () => void;
   onOpenAuth: () => void;
   currentUser: User | null;
+  accountLoading?: boolean;
   onLogout: () => void;
   projects: Project[];
   activeProjectId: string | null;
@@ -50,6 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenAdmin,
   onOpenAuth,
   currentUser,
+  accountLoading,
   onLogout,
   projects,
   activeProjectId,
@@ -79,16 +81,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setEditingId(null);
   };
 
-  const isAdmin =
-    currentUser?.role === 'admin' ||
-    currentUser?.email === 'kcaiqueo@gmail.com' ||
-    (currentUser?.email
-      ? currentUser.email.toLowerCase().includes('kaique') ||
-        currentUser.email.toLowerCase().includes('caique')
-      : false);
+  const isAdmin = currentUser?.role === 'admin';
 
   return (
-    <aside className="w-72 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300">
+    <aside className="ella-sidebar w-72 shrink-0 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300">
       {/* Cabeçalho Minimalista no padrão GPT/Gemini */}
       <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -294,7 +290,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Card de Usuário / Login Google & Apple */}
         <div className="mt-2 pt-2 border-t border-slate-800/60">
-          {currentUser ? (
+          {accountLoading ? <span>Carregando conta…</span> : currentUser ? (
             <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-slate-800">
               <div className="flex items-center gap-2.5 overflow-hidden">
                 {currentUser.avatar_url ? (
