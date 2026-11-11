@@ -88,10 +88,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [settings, setSettings] = useState<AppSettings>(currentSettings);
 
   // Campos específicos sincronizados
-  const [nickname, setNickname] = useState(currentSettings.nickname || '');
-  const [occupation, setOccupation] = useState(currentSettings.occupation || '');
+  const [nickname, setNickname] = useState(currentSettings.nickname || 'Kaka');
+  const [occupation, setOccupation] = useState(currentSettings.occupation || 'Engenheiro de Software');
   const [aboutYou, setAboutYou] = useState(
-    currentSettings.about_you || ''
+    currentSettings.about_you || 'Interesses em tecnologia, IA, produtos digitais e automação com alta performance.'
   );
   const [selectedVoice, setSelectedVoice] = useState(currentSettings.voice_name || 'Sol');
   const [voiceModel, setVoiceModel] = useState(currentSettings.voice_model || 'Live');
@@ -655,7 +655,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   onBlur={() => handleSave({ nickname })}
-                  placeholder="Como quer ser chamado?"
+                  placeholder="Kaka"
                   className="w-full bg-[#1c1c1e] border border-white/5 rounded-2xl px-4 py-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500"
                 />
               </div>
