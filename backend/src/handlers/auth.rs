@@ -13,76 +13,68 @@ pub async fn social_login(
     State(state): State<AppState>,
     Json(payload): Json<SocialLoginRequest>,
 ) -> Result<Json<AuthResponse>, (StatusCode, String)> {
-    let provider = payload.provider.to_lowercase();
-    if provider != "google" && provider != "apple" && provider != "demo" {
+    // Nunca confiar em nome/e-mail/avatar enviados pelo navegador.
+    // A identidade precisa vir de um token Google validado no servidor.
+    if payload.provider.to_lowercase() != "google" {
         return Err((
-            StatusCode::BAD_REQUEST,
-            "Provedor de autenticação inválido. Utilize Google ou Apple.".to_string(),
+            StatusCode::NOT_IMPLEMENTED,
+            "Este provedor ainda não está habilitado. Configure a validação OAuth antes de utilizá-lo.".to_string(),
         ));
     }
 
-    let is_admin_email = payload
-        .email
-        .as_ref()
-        .map(|e| {
-            let el = e.to_lowercase();
-            el == "kcaiqueo@gmail.com" || el.contains("kaique") || el.ends_with("@decodeanalytics.com")
-        })
+    let id_token = payload.id_token.ok_or((
+        StatusCode::UNAUTHORIZED,
+        "Token de identidade Google ausente. Faça a autenticação pelo Google.".to_string(),
+    ))?;
+
+    let token_info = reqwest::Client::new()
+        .get("https://oauth2.googleapis.com/tokeninfo")
+        .query(&[("id_token", id_token.as_str())])
+        .send()
+        .await
+        .map_err(|_| (StatusCode::BAD_GATEWAY, "Não foi possível validar a identidade com o Google.".to_string()))?;
+
+    if !token_info.status().is_success() {
+        return Err((StatusCode::UNAUTHORIZED, "Token Google inválido ou expirado.".to_string()));
+    }
+
+    let claims: serde_json::Value = token_info
+        .json()
+        .await
+        .map_err(|_| (StatusCode::UNAUTHORIZED, "Resposta de identidade Google inválida.".to_string()))?;
+
+    let expected_audience = std::env::var("GOOGLE_CLIENT_ID")
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Login Google não configurado no servidor.".to_string()))?;
+    let audience = claims.get("aud").and_then(|v| v.as_str()).unwrap_or_default();
+    let verified = claims.get("email_verified")
+        .and_then(|v| v.as_str())
+        .map(|v| v == "true")
+        .or_else(|| claims.get("email_verified").and_then(|v| v.as_bool()))
         .unwrap_or(false);
 
-    let email = payload.email.unwrap_or_else(|| {
-        if provider == "apple" {
-            format!("usuario_{}@privaterelay.appleid.com", Uuid::new_v4().to_string().chars().take(8).collect::<String>())
-        } else if is_admin_email {
-            "kcaiqueo@gmail.com".to_string()
-        } else {
-            format!("usuario_{}@gmail.com", Uuid::new_v4().to_string().chars().take(8).collect::<String>())
-        }
-    });
+    if audience != expected_audience || !verified {
+        return Err((StatusCode::UNAUTHORIZED, "A identidade Google não passou na validação.".to_string()));
+    }
 
-    let name = payload.name.unwrap_or_else(|| {
-        if is_admin_email || email == "kcaiqueo@gmail.com" || email.contains("kaique") {
-            "Kaique Aurélio".to_string()
-        } else if provider == "apple" {
-            "Usuário Apple".to_string()
-        } else {
-            "Usuário Google".to_string()
-        }
-    });
+    let email = claims.get("email").and_then(|v| v.as_str())
+        .filter(|v| !v.is_empty())
+        .ok_or((StatusCode::UNAUTHORIZED, "O Google não forneceu um e-mail verificado.".to_string()))?;
+    let name = claims.get("name").and_then(|v| v.as_str()).unwrap_or("Usuário Google");
+    let avatar_url = claims.get("picture").and_then(|v| v.as_str());
 
-    let avatar_url = payload.avatar_url.or_else(|| {
-        if is_admin_email || email == "kcaiqueo@gmail.com" || email.contains("kaique") {
-            Some("https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=256".to_string())
-        } else if provider == "google" {
-            Some("https://www.gstatic.com/images/branding/product/1x/avatar_square_blue_512dp.png".to_string())
-        } else {
-            Some("https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js".to_string())
-        }
-    });
-
-    let user = state
-        .db
-        .get_or_create_user(
-            &email,
-            &name,
-            avatar_url.as_deref(),
-            &provider,
-            payload.id_token.as_deref(),
-        )
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Erro no banco: {}", e)))?;
+    let user = state.db.get_or_create_user(
+        email,
+        name,
+        avatar_url,
+        "google",
+        Some(&id_token),
+    ).await.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Erro no banco: {}", e)))?;
 
     let session_token = Uuid::new_v4().to_string();
-    state
-        .db
-        .create_session(&user.id, &session_token)
-        .await
+    state.db.create_session(&user.id, &session_token).await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Erro ao criar sessão: {}", e)))?;
 
-    Ok(Json(AuthResponse {
-        token: session_token,
-        user,
-    }))
+    Ok(Json(AuthResponse { token: session_token, user }))
 }
 
 pub async fn get_current_user(
