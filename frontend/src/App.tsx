@@ -198,7 +198,7 @@ export const App: React.FC = () => {
             id: 'error-' + Date.now(),
             conversation_id: activeConversationId || '',
             role: 'assistant',
-            content: `Não consegui concluir a resposta porque houve uma falha na conexão com meu serviço de IA. ${error} Tente novamente em instantes.`,
+            content: 'Não consegui concluir a resposta neste momento. Por favor, tente enviar sua mensagem novamente.',
             created_at: new Date().toISOString(),
           },
         ]);

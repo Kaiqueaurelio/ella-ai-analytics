@@ -11,23 +11,20 @@ import {
   User,
 } from '../types';
 
-// The Rust backend exposes its routes under /api. A configured value may be either
+// The backend exposes its routes under /api. A configured value may be either
 // the service origin (https://host) or the complete API base (https://host/api).
-// Local development keeps using Vite's /api proxy. The Render hostname below matches
-// the service declared in render.yaml and can still be overridden at build time.
+// When VITE_API_BASE_URL is not set, we default to the same-origin '/api' proxy.
 const configuredApiBase = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL;
-const DEFAULT_PRODUCTION_API = 'https://ella-ribeiro-api.onrender.com/api';
 
-function normalizeApiBase(value: string): string {
+function normalizeApiBase(value?: string): string {
+  if (!value) return '/api';
   const trimmed = value.trim().replace(/\/+$/, '');
   if (!trimmed) return '/api';
   if (trimmed === '/api' || trimmed.endsWith('/api')) return trimmed;
   return `${trimmed}/api`;
 }
 
-const API_BASE = normalizeApiBase(
-  configuredApiBase || (import.meta.env?.PROD ? DEFAULT_PRODUCTION_API : '/api')
-);
+const API_BASE = normalizeApiBase(configuredApiBase);
 
 function getHeaders(extra: Record<string, string> = {}) {
   const token = localStorage.getItem('ella_token');
@@ -247,22 +244,25 @@ function streamLocalEllaReply(
     project_id?: string;
   },
   onToken: (token: string) => void,
-  onDone: (convId: string) => void
+  onDone: (convId: string) => void,
+  existingConvId?: string
 ) {
-  const finalConvId = params.conversation_id || `conv_${Date.now()}`;
+  const finalConvId = existingConvId || params.conversation_id || `conv_${Date.now()}`;
   
-  // Persiste a mensagem do usuário localmente
-  const userMsg: Message = {
-    id: `msg_u_${Date.now()}`,
-    conversation_id: finalConvId,
-    role: 'user',
-    content: params.content,
-    attachments: params.attachments?.length ? JSON.stringify(params.attachments) : undefined,
-    created_at: new Date().toISOString(),
-  };
-  const msgs = getLocalMessages(finalConvId);
-  msgs.push(userMsg);
-  saveLocalMessages(finalConvId, msgs);
+  // Persiste a mensagem do usuário localmente se ainda não foi salva
+  if (!existingConvId) {
+    const userMsg: Message = {
+      id: `msg_u_${Date.now()}`,
+      conversation_id: finalConvId,
+      role: 'user',
+      content: params.content,
+      attachments: params.attachments?.length ? JSON.stringify(params.attachments) : undefined,
+      created_at: new Date().toISOString(),
+    };
+    const msgs = getLocalMessages(finalConvId);
+    msgs.push(userMsg);
+    saveLocalMessages(finalConvId, msgs);
+  }
 
   // Garante que a conversa conste na listagem
   const convs = getLocalConversations();
@@ -272,7 +272,7 @@ function streamLocalEllaReply(
     convs.unshift({
       id: finalConvId,
       title,
-      model: 'meta/llama-3.1-70b-instruct',
+      model: NVIDIA_MODEL,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
@@ -475,7 +475,7 @@ export const api = {
     const conv = convs.find((c) => c.id === id) || {
       id,
       title: 'Conversa',
-      model: 'meta/llama-3.1-70b-instruct',
+      model: NVIDIA_MODEL,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -499,7 +499,7 @@ export const api = {
     const newConv: Conversation = {
       id: `conv_${Date.now()}`,
       title: title || 'Nova Conversa',
-      model: 'meta/llama-3.1-70b-instruct',
+      model: NVIDIA_MODEL,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

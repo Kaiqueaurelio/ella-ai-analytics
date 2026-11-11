@@ -43,7 +43,7 @@ Desenvolvida com arquitetura de alta performance, foco em privacidade, modularid
 - **NVIDIA NIM (`https://integrate.api.nvidia.com/v1`)**
 - Chave estritamente segura mantida apenas no backend (`.env`).
 - Modelos suportados:
-  - `meta/llama-3.1-70b-instruct` (Ella Pro - Padrão)
+  - `meta/llama-3.2-90b-vision-instruct` (Ella Pro - Padrão)
   - `nvidia/llama-3.1-nemotron-70b-instruct` (Ella Ultra)
   - `meta/llama-3.1-8b-instruct` (Ella Flash)
   - `mistralai/mixtral-8x7b-instruct-v0.1` (Ella Visionary)
