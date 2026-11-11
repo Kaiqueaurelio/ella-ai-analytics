@@ -986,7 +986,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
 
               </div>
-              </div>
 
               <div className="rounded-2xl bg-[#1c1c1e] border border-white/5 divide-y divide-white/5 overflow-hidden">
                 <div className="p-3.5 flex items-center justify-between">
