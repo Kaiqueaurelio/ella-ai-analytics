@@ -15,6 +15,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Conversation, Project, User } from '../types';
+import { ELLA_AVATAR } from '../assets/ellaAvatar';
 
 interface SidebarProps {
   conversations: Conversation[];
@@ -89,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-700 via-brand-600 to-indigo-500 shadow-md">
-            <img src="/logo.svg" alt="Ella Ribeiro Logo" className="w-5 h-5" />
+            <img src={ELLA_AVATAR} alt="Ella Ribeiro Logo" className="w-7 h-7 rounded-full object-cover ring-1 ring-white/30" />
           </div>
           <div>
             <h1 className="font-semibold text-white tracking-tight text-sm flex items-center gap-1">
