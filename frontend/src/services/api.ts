@@ -83,8 +83,6 @@ function normalizeText(text: string): string {
     .trim();
 }
 
-const NVIDIA_API_KEY = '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';
-const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const NVIDIA_MODEL = 'meta/llama-3.2-90b-vision-instruct';
 
 export const ELLA_SYSTEM_PROMPT = `Você é Ella Ribeiro. Seu nome é simplesmente Ella Ribeiro.
@@ -99,258 +97,6 @@ DIRETRIZES FUNDAMENTAIS DE IDENTIDADE E AUTORIA:
    - NUNCA use bordões mecânicos repetitivos para iniciar suas falas, como "Com certeza!", "Claro! Entendi sua solicitação...", "Excelente pergunta!" ou "Estou pronta para ajudar".
    - Vá direto ao ponto com profundidade técnica e simpatia humana.
    - Compreenda perfeitamente gírias e abreviações em português (vc, oq, pq, tb, blz, td, etc.) e responda em português impecável, natural e fluente.`;
-
-async function streamFromNvidiaNim(
-  messages: Array<{ role: string; content: string }>,
-  onToken: (token: string) => void,
-  signal?: AbortSignal
-): Promise<string> {
-  const res = await fetch(NVIDIA_CHAT_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${NVIDIA_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: NVIDIA_MODEL,
-      messages,
-      stream: true,
-      max_tokens: 2048,
-      temperature: 0.7,
-    }),
-    signal,
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`NVIDIA NIM HTTP ${res.status}: ${errText}`);
-  }
-
-  if (!res.body) {
-    throw new Error('Sem corpo de resposta retornado.');
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let fullReply = '';
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || !trimmed.startsWith('data:')) continue;
-      const dataStr = trimmed.slice(5).trim();
-      if (dataStr === '[DONE]') break;
-
-      try {
-        const parsed = JSON.parse(dataStr);
-        const delta = parsed.choices?.[0]?.delta?.content;
-        if (typeof delta === 'string' && delta.length > 0) {
-          fullReply += delta;
-          onToken(delta);
-        }
-      } catch {
-        // fragmento json incompleto
-      }
-    }
-  }
-
-  return fullReply;
-}
-
-export function generateLocalEllaReply(
-  prompt: string,
-  userName: string = 'Kaique Aurélio',
-  customInstructions?: string
-): string {
-  const norm = normalizeText(prompt);
-  const name = userName && userName.toLowerCase() !== 'visitante' ? userName : 'Kaique Aurélio';
-
-  // 1. Saudações comuns
-  const greetings = ['oi', 'ola', 'opa', 'e ai', 'fala', 'bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'como vai'];
-  const isGreetingOnly = greetings.some((g) => norm === g || norm === `${g}!` || norm === `${g}?` || norm === `${g} ella` || norm === `${g}, ella`);
-  
-  if (isGreetingOnly || norm === 'oi!' || norm === 'ola!' || norm === 'opa!') {
-    return `Olá, ${name}! Tudo bem por aqui, obrigada por perguntar. Como posso ajudar você hoje?`;
-  }
-
-  if (norm.includes('tudo bem') || norm.includes('como vai') || norm.includes('como voce esta')) {
-    return `Tudo ótimo por aqui, ${name}! Obrigada por perguntar. Como estão as coisas por aí e em que posso te ajudar hoje?`;
-  }
-
-  // 2. Identidade, Criador e Autoria
-  const isCreatorQuery =
-    norm.includes('criador') ||
-    norm.includes('criou') ||
-    norm.includes('quem fez') ||
-    norm.includes('te fez') ||
-    norm.includes('fez a ella') ||
-    norm.includes('fez voce') ||
-    norm.includes('desenvolveu') ||
-    norm.includes('programou') ||
-    norm.includes('autoria') ||
-    norm.includes('autor') ||
-    norm.includes('origem') ||
-    norm.includes('de quem e') ||
-    norm.includes('de quem ela e') ||
-    norm.includes('de quem voce e') ||
-    norm.includes('inventou') ||
-    norm.includes('dono');
-
-  if (isCreatorQuery) {
-    return `Fui criada e desenvolvida por **Kaique Aurélio** na **Decode Analytics**. Minha missão é conversar, pensar junto com você e ajudar em projetos de tecnologia, engenharia de software e análise de dados!`;
-  }
-
-  const isIdentityQuery =
-    norm.includes('quem e voce') ||
-    norm.includes('quem e vc') ||
-    norm.includes('quem e ella') ||
-    norm.includes('quem e a ella') ||
-    norm.includes('quem e essa') ||
-    norm.includes('sobre voce') ||
-    norm.includes('qual o seu nome') ||
-    norm.includes('se apresente') ||
-    norm === 'quem e' ||
-    norm === 'quem e vc' ||
-    norm === 'quem e voce';
-
-  if (isIdentityQuery) {
-    return `Sou a **Ella Ribeiro**. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto de engenharia, arquitetura de software ou análise de dados. Fui desenvolvida pela **Decode Analytics**, sob a criação de **Kaique Aurélio**. Como posso te apoiar agora?`;
-  }
-
-  // 3. Gratuito / Preço / Assinatura / Planos
-  if (norm.includes('gratuito') || norm.includes('gratis') || norm.includes('de graca') || norm.includes('quanto custa') || norm.includes('preco') || norm.includes('valor') || norm.includes('assinatura') || norm.includes('plano')) {
-    return `O aplicativo da **Ella Ribeiro** é **100% gratuito e ilimitado**! Você tem acesso livre e completo a todas as conversas, projetos, memórias e recursos sem mensalidades ou cobranças.`;
-  }
-
-  // 4. Sobre a Decode Analytics
-  if (norm.includes('decode analytics') || (norm.includes('decode') && norm.includes('empresa'))) {
-    return `A **Decode Analytics** é uma empresa de inteligência analítica, engenharia de software e IA desenvolvida sob a liderança de **Kaique Aurélio**.`;
-  }
-
-  // 5. Ajuda / O que você faz
-  if (norm.includes('o que voce faz') || norm.includes('oque voce faz') || norm.includes('o que vc faz') || norm.includes('funcionalidades') || norm.includes('recursos') || norm.includes('ajuda')) {
-    return `Como sua assistente analítica e parceira técnica, posso ajudar você em:
-
-- **Engenharia de Software:** Arquitetura limpa, código em TypeScript, Rust, Python, React e resolução de bugs.
-- **Análise e Engenharia de Dados:** Modelagem analítica, consultas SQL, pipelines e insights estratégicos.
-- **Gestão de Projetos:** Organização de ideias, contexto dedicado e suporte em arquivos anexados.
-- **Raciocínio e Diagnósticos:** Revisão técnica de especificações e soluções sob medida.
-
-Em qual projeto ou desafio vamos trabalhar hoje?`;
-  }
-
-  // 6. Programação e Código
-  if (norm.includes('codigo') || norm.includes('funcao') || norm.includes('bug') || norm.includes('typescript') || norm.includes('rust') || norm.includes('python') || norm.includes('react') || norm.includes('javascript') || norm.includes('sql') || norm.includes('api')) {
-    return `Com certeza! Posso te ajudar a desenvolver, depurar ou refatorar esse código.
-
-Para garantirmos máxima confiabilidade e desempenho:
-1. **Tipagem e Modelagem Robusta:** Semântica clara para evitar comportamentos inesperados.
-2. **Tratamento de Exceções e Resiliência:** Prevenção de falhas de rede, dados nulos e edge cases.
-3. **Manutenibilidade:** Código limpo e desacoplado.
-
-Compartilhe o trecho de código, a mensagem de erro ou a regra de negócio que você quer implementar para nós refinarmos juntos!`;
-  }
-
-  // 7. Resposta geral direta e acolhedora (sem bordões robóticos)
-  return `Estou à disposição para te ajudar com isso. Me conte mais detalhes sobre o seu objetivo ou qual ponto específico você gostaria de começar explorando!`;
-}
-
-function streamLocalEllaReply(
-  params: {
-    conversation_id?: string;
-    content: string;
-    attachments?: AttachmentInfo[];
-    project_id?: string;
-  },
-  onToken: (token: string) => void,
-  onDone: (convId: string) => void,
-  existingConvId?: string
-) {
-  const finalConvId = existingConvId || params.conversation_id || `conv_${Date.now()}`;
-  
-  // Persiste a mensagem do usuário localmente se ainda não foi salva
-  if (!existingConvId) {
-    const userMsg: Message = {
-      id: `msg_u_${Date.now()}`,
-      conversation_id: finalConvId,
-      role: 'user',
-      content: params.content,
-      attachments: params.attachments?.length ? JSON.stringify(params.attachments) : undefined,
-      created_at: new Date().toISOString(),
-    };
-    const msgs = getLocalMessages(finalConvId);
-    msgs.push(userMsg);
-    saveLocalMessages(finalConvId, msgs);
-  }
-
-  // Garante que a conversa conste na listagem
-  const convs = getLocalConversations();
-  const existing = convs.find((c) => c.id === finalConvId);
-  if (!existing) {
-    const title = params.content.trim().slice(0, 36) || 'Nova Conversa';
-    convs.unshift({
-      id: finalConvId,
-      title,
-      model: NVIDIA_MODEL,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-  } else {
-    existing.updated_at = new Date().toISOString();
-  }
-  saveLocalConversations(convs);
-
-  let userName = '';
-  try {
-    const user = JSON.parse(localStorage.getItem('ella_user') || '{}');
-    userName = user?.name || user?.email?.split('@')[0] || '';
-  } catch {}
-  if (!userName) {
-    try {
-      const settings = JSON.parse(localStorage.getItem('ella_settings') || '{}');
-      userName = settings?.user_name || '';
-    } catch {}
-  }
-  if (!userName || userName.toLowerCase() === 'visitante') {
-    userName = 'Kaique Aurélio';
-  }
-
-  const reply = generateLocalEllaReply(params.content, userName);
-  
-  // Divide a resposta em blocos de tokens para streaming realista
-  const tokens = reply.match(/\S+\s*|\n/g) || [reply];
-  let idx = 0;
-  
-  const timer = setInterval(() => {
-    if (idx < tokens.length) {
-      onToken(tokens[idx]);
-      idx++;
-    } else {
-      clearInterval(timer);
-      
-      const asstMsg: Message = {
-        id: `msg_a_${Date.now()}`,
-        conversation_id: finalConvId,
-        role: 'assistant',
-        content: reply,
-        created_at: new Date().toISOString(),
-      };
-      const updatedMsgs = getLocalMessages(finalConvId);
-      updatedMsgs.push(asstMsg);
-      saveLocalMessages(finalConvId, updatedMsgs);
-
-      onDone(finalConvId);
-    }
-  }, 25);
-}
 
 export const api = {
   // Autenticação (Google, Apple, Local)
@@ -571,7 +317,7 @@ export const api = {
     } catch {}
   },
 
-  // Streaming de Chat com IA Real (Meta Llama 3.2 90B) e Fallback Inteligente
+  // Streaming de chat exclusivamente pelo backend: credenciais nunca chegam ao navegador.
   async sendMessageStream(
     params: {
       conversation_id?: string;
@@ -585,7 +331,6 @@ export const api = {
   ): Promise<void> {
     const finalConvId = params.conversation_id || `conv_${Date.now()}`;
 
-    // 1. Grava a mensagem do usuário no histórico local
     const userMsg: Message = {
       id: `msg_u_${Date.now()}`,
       conversation_id: finalConvId,
@@ -598,14 +343,12 @@ export const api = {
     msgs.push(userMsg);
     saveLocalMessages(finalConvId, msgs);
 
-    // Garante que a conversa conste na listagem
     const convs = getLocalConversations();
     const existing = convs.find((c) => c.id === finalConvId);
     if (!existing) {
-      const title = params.content.trim().slice(0, 36) || 'Nova Conversa';
       convs.unshift({
         id: finalConvId,
-        title,
+        title: params.content.trim().slice(0, 36) || 'Nova Conversa',
         model: NVIDIA_MODEL,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -615,42 +358,93 @@ export const api = {
     }
     saveLocalConversations(convs);
 
-    // 2. Prepara mensagens com histórico para contexto conversacional
-    const history = msgs.slice(-8, -1).map((m) => ({
-      role: m.role === 'assistant' ? 'assistant' : 'user',
-      content: m.content,
-    }));
-
-    const messagesPayload = [
-      { role: 'system', content: ELLA_SYSTEM_PROMPT },
-      ...history,
-      { role: 'user', content: params.content },
-    ];
-
-    // 3. Tenta transmissão direta pelo modelo de ponta (Meta Llama 3.2 90B Vision Instruct)
     try {
-      const reply = await streamFromNvidiaNim(messagesPayload, onToken);
-      if (reply && reply.trim().length > 0) {
-        const asstMsg: Message = {
+      const response = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: getHeaders({
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        }),
+        body: JSON.stringify({
+          conversation_id: params.conversation_id || null,
+          content: params.content,
+          attachments: params.attachments || [],
+          project_id: params.project_id || null,
+        }),
+      });
+
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || `Falha ao iniciar conversa (${response.status})`);
+      }
+      if (!response.body) throw new Error('O servidor não iniciou o fluxo de resposta.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let activeConversationId = finalConvId;
+      let fullReply = '';
+      let completed = false;
+
+      const processEvent = (raw: string) => {
+        const line = raw.trim();
+        if (!line.startsWith('data:')) return;
+        const payload = line.slice(5).trim();
+        if (!payload) return;
+
+        let event: { type?: string; token?: string; error?: string; conversation_id?: string };
+        try {
+          event = JSON.parse(payload);
+        } catch {
+          return;
+        }
+
+        if (event.type === 'start' && event.conversation_id) {
+          activeConversationId = event.conversation_id;
+        } else if (event.type === 'token' && typeof event.token === 'string') {
+          fullReply += event.token;
+          onToken(event.token);
+        } else if (event.type === 'error') {
+          throw new Error(event.error || 'O servidor encontrou um erro durante a resposta.');
+        } else if (event.type === 'done') {
+          if (event.conversation_id) activeConversationId = event.conversation_id;
+          completed = true;
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const line of lines) processEvent(line);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) processEvent(buffer);
+
+      if (!completed && !fullReply) {
+        throw new Error('A conexão terminou antes de a Ella retornar uma resposta.');
+      }
+
+      if (fullReply) {
+        const assistantMsg: Message = {
           id: `msg_a_${Date.now()}`,
-          conversation_id: finalConvId,
+          conversation_id: activeConversationId,
           role: 'assistant',
-          content: reply,
+          content: fullReply,
           created_at: new Date().toISOString(),
         };
-        const updatedMsgs = getLocalMessages(finalConvId);
-        updatedMsgs.push(asstMsg);
-        saveLocalMessages(finalConvId, updatedMsgs);
-
-        onDone(finalConvId);
-        return;
+        const updated = getLocalMessages(activeConversationId);
+        updated.push(assistantMsg);
+        saveLocalMessages(activeConversationId, updated);
       }
-    } catch (llmErr) {
-      console.warn('[Ella Ribeiro] Transmissão direta LLM indisponível, ativando motor local refinado:', llmErr);
-    }
 
-    // 4. Fallback local refinado caso offline ou falha de rede
-    streamLocalEllaReply(params, onToken, onDone, finalConvId);
+      onDone(activeConversationId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível conectar ao serviço de IA.';
+      onError(message);
+    }
   },
 
   // Memórias
