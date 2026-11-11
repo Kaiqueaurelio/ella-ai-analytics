@@ -89,8 +89,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Cabeçalho Minimalista no padrão GPT/Gemini */}
       <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-700 via-brand-600 to-indigo-500 shadow-md">
-            <img src={ELLA_AVATAR} alt="Ella Ribeiro Logo" className="w-7 h-7 rounded-full object-cover ring-1 ring-white/30" />
+          <div className="relative w-10 h-10 rounded-full overflow-hidden border border-white/15 shadow-md bg-slate-900 flex-shrink-0">
+            <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="block w-full h-full object-cover" />
           </div>
           <div>
             <h1 className="font-semibold text-white tracking-tight text-sm flex items-center gap-1">
