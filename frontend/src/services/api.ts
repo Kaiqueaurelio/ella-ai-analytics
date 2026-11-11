@@ -13,7 +13,7 @@ import {
 // In production, point this to the separately hosted Rust API (for example, a Render URL).
 // Local development keeps using Vite's /api proxy.
 const configuredApiBase = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL;
-const API_BASE = configuredApiBase?.trim().replace(/\\/+$/, '') || '/api';
+const API_BASE = configuredApiBase?.trim().replace(/\/+$/, '') || '/api';
 
 function getHeaders(extra: Record<string, string> = {}) {
   const token = localStorage.getItem('ella_token');
