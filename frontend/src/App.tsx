@@ -9,7 +9,7 @@ import { AuthModal } from './components/AuthModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { api } from './services/api';
 import { readAccount } from './services/account';
-import { supabase } from '../../src/integrations/supabase/client';
+import { isSupabaseConfigured, supabase } from '../../src/integrations/supabase/client';
 import {
   AppSettings,
   AttachmentInfo,
@@ -61,45 +61,97 @@ export const App: React.FC = () => {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // Escuta o ciclo completo do Supabase OAuth, inclusive a sessão restaurada após o redirect.
+  // Escuta o ciclo completo do Supabase OAuth quando configurado, inclusive a sessão restaurada após redirect.
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') { setCurrentUser(null); setAccountLoading(false); return; }
-      if (event === 'INITIAL_SESSION' && !session) { setCurrentUser(null); setAccountLoading(false); return; }
-      if (session?.user && ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) {
-        Promise.resolve().then(() => readAccount()).then((user) => {
-          setCurrentUser(user);
-          if (user) setIsAuthOpen(false);
-        }).catch((error) => console.error('Falha ao sincronizar a conta autenticada:', error))
-          .finally(() => setAccountLoading(false));
+    // Timer de segurança: nunca deixa a aplicação travada em carregamento indefinido
+    const safetyTimer = setTimeout(() => {
+      setAccountLoading(false);
+    }, 2500);
+
+    let unsubscribe: (() => void) | undefined;
+
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT') {
+            setCurrentUser(null);
+            setAccountLoading(false);
+            return;
+          }
+          if (event === 'INITIAL_SESSION' && !session) {
+            setCurrentUser(null);
+            setAccountLoading(false);
+            return;
+          }
+          if (
+            session?.user &&
+            ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)
+          ) {
+            Promise.resolve()
+              .then(() => readAccount())
+              .then((user) => {
+                setCurrentUser(user);
+                if (user) setIsAuthOpen(false);
+              })
+              .catch((error) => console.error('Falha ao sincronizar a conta autenticada:', error))
+              .finally(() => setAccountLoading(false));
+          }
+        });
+        if (data?.subscription) {
+          unsubscribe = () => {
+            try {
+              data.subscription.unsubscribe();
+            } catch (unsubErr) {
+              console.warn('Erro ao desinscrever auth:', unsubErr);
+            }
+          };
+        }
+      } catch (authErr) {
+        console.warn('Falha ao iniciar listener de auth:', authErr);
       }
-    });
+    }
+
     void loadInitialData();
-    return () => subscription.unsubscribe();
+
+    return () => {
+      clearTimeout(safetyTimer);
+      try {
+        unsubscribe?.();
+      } catch (err) {
+        console.warn('Aviso no cleanup de auth:', err);
+      }
+    };
   }, []);
 
   const loadInitialData = async () => {
     try {
-      setCurrentUser(await readAccount());
+      const user = await readAccount();
+      if (user) setCurrentUser(user);
+    } catch (e) {
+      console.warn('Aviso ao inicializar conta:', e);
     } finally {
       setAccountLoading(false);
     }
 
-    const results = await Promise.allSettled([
-      api.listConversations(),
-      api.listProjects(),
-      api.listMemories(),
-      api.getSettings(),
-    ]);
+    try {
+      const results = await Promise.allSettled([
+        api.listConversations(),
+        api.listProjects(),
+        api.listMemories(),
+        api.getSettings(),
+      ]);
 
-    if (results[0].status === 'fulfilled') setConversations(results[0].value);
-    else console.error('Falha ao carregar conversas:', results[0].reason);
-    if (results[1].status === 'fulfilled') setProjects(results[1].value);
-    else console.error('Falha ao carregar projetos:', results[1].reason);
-    if (results[2].status === 'fulfilled') setMemories(results[2].value);
-    else console.error('Falha ao carregar memórias:', results[2].reason);
-    if (results[3].status === 'fulfilled') setSettings(results[3].value);
-    else console.error('Falha ao carregar configurações:', results[3].reason);
+      if (results[0].status === 'fulfilled') setConversations(results[0].value);
+      else console.warn('Falha ao carregar conversas:', results[0].reason);
+      if (results[1].status === 'fulfilled') setProjects(results[1].value);
+      else console.warn('Falha ao carregar projetos:', results[1].reason);
+      if (results[2].status === 'fulfilled') setMemories(results[2].value);
+      else console.warn('Falha ao carregar memórias:', results[2].reason);
+      if (results[3].status === 'fulfilled') setSettings(results[3].value);
+      else console.warn('Falha ao carregar configurações:', results[3].reason);
+    } catch (err) {
+      console.warn('Erro ao carregar dados iniciais:', err);
+    }
   };
 
   // Filtragem de conversas por busca

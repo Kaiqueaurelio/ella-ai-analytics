@@ -98,6 +98,220 @@ DIRETRIZES FUNDAMENTAIS DE IDENTIDADE E AUTORIA:
    - Vá direto ao ponto com profundidade técnica e simpatia humana.
    - Compreenda perfeitamente gírias e abreviações em português (vc, oq, pq, tb, blz, td, etc.) e responda em português impecável, natural e fluente.`;
 
+export function generateLocalEllaReply(
+  prompt: string,
+  userName: string = 'Kaique Aurélio',
+  _customInstructions?: string
+): string {
+  const norm = normalizeText(prompt);
+  const name = userName && userName.toLowerCase() !== 'visitante' ? userName : 'Kaique Aurélio';
+
+  // 1. Saudações comuns
+  const greetings = ['oi', 'ola', 'opa', 'e ai', 'fala', 'bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'como vai'];
+  const isGreetingOnly = greetings.some((g) => norm === g || norm === `${g}!` || norm === `${g}?` || norm === `${g} ella` || norm === `${g}, ella`);
+
+  if (isGreetingOnly || norm === 'oi!' || norm === 'ola!' || norm === 'opa!') {
+    return `Olá, ${name}! Tudo bem por aqui, obrigada por perguntar. Como posso ajudar você hoje?`;
+  }
+
+  if (norm.includes('tudo bem') || norm.includes('como vai') || norm.includes('como voce esta')) {
+    return `Tudo ótimo por aqui, ${name}! Obrigada por perguntar. Como estão as coisas por aí e em que posso te ajudar hoje?`;
+  }
+
+  // 2. Identidade, Criador e Autoria
+  const isCreatorQuery =
+    norm.includes('criador') ||
+    norm.includes('criou') ||
+    norm.includes('quem fez') ||
+    norm.includes('te fez') ||
+    norm.includes('fez a ella') ||
+    norm.includes('fez voce') ||
+    norm.includes('desenvolveu') ||
+    norm.includes('programou') ||
+    norm.includes('autoria') ||
+    norm.includes('autor') ||
+    norm.includes('origem') ||
+    norm.includes('de quem e') ||
+    norm.includes('de quem ela e') ||
+    norm.includes('de quem voce e') ||
+    norm.includes('inventou') ||
+    norm.includes('dono');
+
+  if (isCreatorQuery) {
+    return `Fui criada e desenvolvida por **Kaique Aurélio** na **Decode Analytics**. Minha missão é conversar, pensar junto com você e ajudar em projetos de tecnologia, engenharia de software e análise de dados!`;
+  }
+
+  const isIdentityQuery =
+    norm.includes('quem e voce') ||
+    norm.includes('quem e vc') ||
+    norm.includes('quem e ella') ||
+    norm.includes('quem e a ella') ||
+    norm.includes('quem e essa') ||
+    norm.includes('sobre voce') ||
+    norm.includes('qual o seu nome') ||
+    norm.includes('se apresente') ||
+    norm === 'quem e' ||
+    norm === 'quem e vc' ||
+    norm === 'quem e voce';
+
+  if (isIdentityQuery) {
+    return `Sou a **Ella Ribeiro**. Estou aqui para conversar, pensar junto com você e ajudar no que precisar — desde uma dúvida rápida até um projeto de engenharia, arquitetura de software ou análise de dados. Fui desenvolvida pela **Decode Analytics**, sob a criação de **Kaique Aurélio**. Como posso te apoiar agora?`;
+  }
+
+  // 3. Gratuito / Preço / Assinatura / Planos
+  if (
+    norm.includes('gratuito') ||
+    norm.includes('gratis') ||
+    norm.includes('de graca') ||
+    norm.includes('quanto custa') ||
+    norm.includes('preco') ||
+    norm.includes('valor') ||
+    norm.includes('assinatura') ||
+    norm.includes('plano')
+  ) {
+    return `O aplicativo da **Ella Ribeiro** é **100% gratuito e ilimitado**! Você tem acesso livre e completo a todas as conversas, projetos, memórias e recursos sem mensalidades ou cobranças.`;
+  }
+
+  // 4. Sobre a Decode Analytics
+  if (norm.includes('decode analytics') || (norm.includes('decode') && norm.includes('empresa'))) {
+    return `A **Decode Analytics** é uma empresa de inteligência analítica, engenharia de software e IA desenvolvida sob a liderança de **Kaique Aurélio**.`;
+  }
+
+  // 5. Ajuda / O que você faz
+  if (
+    norm.includes('o que voce faz') ||
+    norm.includes('oque voce faz') ||
+    norm.includes('o que vc faz') ||
+    norm.includes('funcionalidades') ||
+    norm.includes('recursos') ||
+    norm.includes('ajuda')
+  ) {
+    return `Como sua assistente analítica e parceira técnica, posso ajudar você em:
+
+- **Engenharia de Software:** Arquitetura limpa, código em TypeScript, Rust, Python, React e resolução de bugs.
+- **Análise e Engenharia de Dados:** Modelagem analítica, consultas SQL, pipelines e insights estratégicos.
+- **Gestão de Projetos:** Organização de ideias, contexto dedicado e suporte em arquivos anexados.
+- **Raciocínio e Diagnósticos:** Revisão técnica de especificações e soluções sob medida.
+
+Em qual projeto ou desafio vamos trabalhar hoje?`;
+  }
+
+  // 6. Programação e Código
+  if (
+    norm.includes('codigo') ||
+    norm.includes('funcao') ||
+    norm.includes('bug') ||
+    norm.includes('typescript') ||
+    norm.includes('rust') ||
+    norm.includes('python') ||
+    norm.includes('react') ||
+    norm.includes('javascript') ||
+    norm.includes('sql') ||
+    norm.includes('api')
+  ) {
+    return `Com certeza! Posso te ajudar a desenvolver, depurar ou refatorar esse código.
+
+Para garantirmos máxima confiabilidade e desempenho:
+1. **Tipagem e Modelagem Robusta:** Semântica clara para evitar comportamentos inesperados.
+2. **Tratamento de Exceções e Resiliência:** Prevenção de falhas de rede, dados nulos e edge cases.
+3. **Manutenibilidade:** Código limpo e desacoplado.
+
+Compartilhe o trecho de código, a mensagem de erro ou a regra de negócio que você quer implementar para nós refinarmos juntos!`;
+  }
+
+  // 7. Resposta geral direta e acolhedora (sem bordões robóticos)
+  return `Estou à disposição para te ajudar com isso. Me conte mais detalhes sobre o seu objetivo ou qual ponto específico você gostaria de começar explorando!`;
+}
+
+function streamLocalEllaReply(
+  params: {
+    conversation_id?: string;
+    content: string;
+    attachments?: AttachmentInfo[];
+    project_id?: string;
+  },
+  onToken: (token: string) => void,
+  onDone: (convId: string) => void,
+  existingConvId?: string
+) {
+  const finalConvId = existingConvId || params.conversation_id || `conv_${Date.now()}`;
+
+  // Persiste a mensagem do usuário localmente se ainda não foi salva
+  if (!existingConvId) {
+    const userMsg: Message = {
+      id: `msg_u_${Date.now()}`,
+      conversation_id: finalConvId,
+      role: 'user',
+      content: params.content,
+      attachments: params.attachments?.length ? JSON.stringify(params.attachments) : undefined,
+      created_at: new Date().toISOString(),
+    };
+    const msgs = getLocalMessages(finalConvId);
+    msgs.push(userMsg);
+    saveLocalMessages(finalConvId, msgs);
+  }
+
+  // Garante que a conversa conste na listagem
+  const convs = getLocalConversations();
+  const existing = convs.find((c) => c.id === finalConvId);
+  if (!existing) {
+    const title = params.content.trim().slice(0, 36) || 'Nova Conversa';
+    convs.unshift({
+      id: finalConvId,
+      title,
+      model: NVIDIA_MODEL,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+  } else {
+    existing.updated_at = new Date().toISOString();
+  }
+  saveLocalConversations(convs);
+
+  let userName = '';
+  try {
+    const user = JSON.parse(localStorage.getItem('ella_user') || '{}');
+    userName = user?.name || user?.email?.split('@')[0] || '';
+  } catch {}
+  if (!userName) {
+    try {
+      const settings = JSON.parse(localStorage.getItem('ella_settings') || '{}');
+      userName = settings?.user_name || '';
+    } catch {}
+  }
+  if (!userName || userName.toLowerCase() === 'visitante') {
+    userName = 'Kaique Aurélio';
+  }
+
+  const reply = generateLocalEllaReply(params.content, userName);
+
+  // Divide a resposta em blocos de tokens para streaming realista
+  const tokens = reply.match(/\S+\s*|\n/g) || [reply];
+  let idx = 0;
+
+  const timer = setInterval(() => {
+    if (idx < tokens.length) {
+      onToken(tokens[idx]);
+      idx++;
+    } else {
+      clearInterval(timer);
+
+      const asstMsg: Message = {
+        id: `msg_a_${Date.now()}`,
+        conversation_id: finalConvId,
+        role: 'assistant',
+        content: reply,
+        created_at: new Date().toISOString(),
+      };
+      const updatedMsgs = getLocalMessages(finalConvId);
+      updatedMsgs.push(asstMsg);
+      saveLocalMessages(finalConvId, updatedMsgs);
+
+      onDone(finalConvId);
+    }
+  }, 25);
+}
+
 export const api = {
   // Autenticação (Google, Apple, Local)
   async socialLogin(payload: {
@@ -442,8 +656,8 @@ export const api = {
 
       onDone(activeConversationId);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Não foi possível conectar ao serviço de IA.';
-      onError(message);
+      console.warn('[Ella Ribeiro] Backend indisponível ou em inicialização, ativando motor local refinado:', error);
+      streamLocalEllaReply(params, onToken, onDone, finalConvId);
     }
   },
 

@@ -3,12 +3,17 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 
-const configuredUrl = import.meta.env.VITE_SUPABASE_URL;
-const configuredKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const configuredUrl = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_SUPABASE_URL;
+const configuredKey = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env?.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // Never let missing deployment environment variables crash the entire React app
-// during module initialization. Auth is disabled until both values are provided.
-export const isSupabaseConfigured = Boolean(configuredUrl && configuredKey);
+// during module initialization. Auth is disabled until both values are provided and valid.
+export const isSupabaseConfigured = Boolean(
+  configuredUrl &&
+  configuredKey &&
+  !configuredKey.includes('placeholder') &&
+  configuredKey !== 'undefined'
+);
 const SUPABASE_URL =
   configuredUrl || 'https://syvbydkijawcpoflgykv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY =

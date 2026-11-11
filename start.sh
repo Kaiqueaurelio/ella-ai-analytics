@@ -10,11 +10,15 @@ echo "=========================================================="
 
 echo "[1/2] Iniciando Backend Rust (Axum + SQLite + NVIDIA NIM)..."
 cd "$DIR/backend"
-cargo run --release &
+cargo run &
 BACKEND_PID=$!
 
-echo "[2/2] Iniciando Frontend React (Vite + Tailwind CSS)..."
+echo "[2/2] Verificando dependências e iniciando Frontend React (Vite)..."
 cd "$DIR/frontend"
+if [ ! -d "node_modules" ]; then
+  echo "Instalando dependências do frontend..."
+  npm install
+fi
 npm run dev &
 FRONTEND_PID=$!
 
