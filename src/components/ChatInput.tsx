@@ -10,6 +10,8 @@ import {
   Search,
   Code2,
   FileSearch,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { AttachmentInfo } from '../types';
 import { api } from '../services/api';
@@ -31,8 +33,74 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch (_) {}
+      }
+    };
+  }, []);
+
+  const toggleListening = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert(
+        'O seu navegador não possui suporte nativo para ditado por voz. Recomendamos o Google Chrome, Edge ou Safari.'
+      );
+      return;
+    }
+
+    if (isListening) {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.lang = 'pt-BR';
+
+      recognition.onresult = (event: any) => {
+        const lastIndex = event.results.length - 1;
+        const transcript = event.results[lastIndex][0].transcript.trim();
+        if (transcript) {
+          setContent((prev) => {
+            const trimmed = prev.trim();
+            return trimmed ? `${trimmed} ${transcript}` : transcript;
+          });
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn('Speech recognition error:', event.error);
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch (err) {
+      console.error('Falha ao iniciar reconhecimento de voz:', err);
+      setIsListening(false);
+    }
+  };
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -53,6 +121,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleSend = () => {
     if ((!content.trim() && attachments.length === 0) || isStreaming) return;
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    }
     onSendMessage(content.trim(), attachments, webSearchEnabled);
     setContent('');
     setAttachments([]);
@@ -160,6 +232,29 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               >
                 <Globe className={`w-4 h-4 ${webSearchEnabled ? 'text-sky-400' : ''}`} />
                 <span className="hidden sm:inline">Pesquisa</span>
+              </button>
+
+              {/* Botão de Ditado por Voz */}
+              <button
+                type="button"
+                onClick={toggleListening}
+                disabled={isStreaming}
+                className={`p-1.5 rounded-lg transition flex items-center gap-1.5 text-xs font-medium ${
+                  isListening
+                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
+                    : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                }`}
+                title={isListening ? 'Parar gravação' : 'Falar por voz (reconhecimento pt-BR)'}
+                aria-label={isListening ? 'Parar gravação' : 'Gravar áudio'}
+              >
+                {isListening ? (
+                  <MicOff className="w-4 h-4 text-rose-400" />
+                ) : (
+                  <Mic className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {isListening ? 'Ouvindo...' : 'Voz'}
+                </span>
               </button>
             </div>
 

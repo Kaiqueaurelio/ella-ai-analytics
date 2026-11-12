@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Volume2,
   Globe,
+  Download,
 } from 'lucide-react';
 import { Message, AttachmentInfo } from '../types';
 import { ELLA_AVATAR } from '../assets/ellaAvatar';
@@ -73,6 +74,41 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }
   };
 
+  const handleExportMarkdown = () => {
+    if (messages.length === 0) return;
+    const dateStr = new Date().toISOString().split('T')[0];
+    let mdContent = `# Conversa com Ella Ribeiro\n\n`;
+    mdContent += `*Data: ${new Date().toLocaleString('pt-BR')}*\n`;
+    if (activeProjectName) {
+      mdContent += `*Projeto: ${activeProjectName}*\n`;
+    }
+    mdContent += `*Criador: Kaique Aurélio | Decode Analytics*\n\n---\n\n`;
+
+    messages.forEach((m) => {
+      const roleName = m.role === 'user' ? 'Você' : 'Ella Ribeiro';
+      mdContent += `### **${roleName}**\n\n${m.content}\n\n`;
+      if (m.attachments) {
+        try {
+          const parsed = typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            mdContent += `*Anexos: ${parsed.map((a: any) => a.filename).join(', ')}*\n\n`;
+          }
+        } catch (_) {}
+      }
+      mdContent += `---\n\n`;
+    });
+
+    const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `conversa-ella-ribeiro-${dateStr}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-[#0d0f12] overflow-hidden">
       {/* Barra Superior Discreta e Elegante (Estilo ChatGPT com Marca Decode Analytics) */}
@@ -104,8 +140,21 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           )}
         </div>
 
-        {/* Emblema Sutil de Inteligência Ella */}
+        {/* Emblema Sutil de Inteligência Ella e Ações */}
         <div className="flex items-center gap-2">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportMarkdown}
+              className="flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-slate-300 hover:text-white transition"
+              title="Exportar conversa atual como arquivo Markdown (.md)"
+              aria-label="Exportar conversa em Markdown"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-400" />
+              <span className="hidden sm:inline">Exportar .md</span>
+            </button>
+          )}
+
           <div className="flex items-center gap-1.5 py-1 px-3 rounded-full bg-white/[0.04] border border-white/[0.08] text-xs text-slate-300">
             <Sparkles className="w-3.5 h-3.5 text-brand-400" />
             <span className="font-medium text-xs">Ella</span>

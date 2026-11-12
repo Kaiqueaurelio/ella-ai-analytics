@@ -200,6 +200,20 @@ export const App: React.FC = () => {
     setStreamingToken('');
   };
 
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      // Atalho Ctrl+K ou Cmd+K para iniciar nova conversa rapidamente
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        handleNewConversation();
+        const textarea = document.querySelector('.ella-chat-textarea') as HTMLTextAreaElement | null;
+        textarea?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
   const handleDeleteConversation = async (id: string) => {
     if (confirm('Deseja excluir esta conversa permanentemente?')) {
       await api.deleteConversation(id);
