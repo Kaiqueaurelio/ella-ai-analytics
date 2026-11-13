@@ -131,3 +131,30 @@ p code {
   .ella-chat-textarea { font-size: 16px; min-height: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .gemini-aura { animation: none; } }
+
+/* ===== Modo de voz (estilo ChatGPT) ===== */
+.voice-mode{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:28px 20px 40px;background:radial-gradient(circle at 50% 40%,#1a1410 0%,#000 70%);color:#f4f4f4;animation:voice-in .25s ease-out}
+@keyframes voice-in{from{opacity:0}to{opacity:1}}
+.voice-mode__top{width:100%;text-align:center}
+.voice-mode__brand{font-size:14px;letter-spacing:.08em;color:#95959b}
+.voice-mode__stage{flex:1;display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer;width:100%}
+.voice-orb{position:relative;width:min(56vw,240px);aspect-ratio:1;border-radius:50%;transition:transform .08s linear;filter:drop-shadow(0 0 40px rgba(212,175,110,.35))}
+.voice-orb__layer{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen}
+.voice-orb__layer--a{background:radial-gradient(circle at 35% 30%,#f6e3b4,#d4a960 45%,transparent 72%);animation:orb-spin 9s linear infinite}
+.voice-orb__layer--b{background:radial-gradient(circle at 70% 60%,#ce70ab,transparent 62%);animation:orb-spin 6s linear infinite reverse;opacity:.85}
+.voice-orb__layer--c{background:radial-gradient(circle at 40% 75%,#7a4b2a,transparent 60%);animation:orb-morph 4s ease-in-out infinite}
+.voice-orb--thinking .voice-orb__layer{animation-duration:2.2s}
+.voice-orb--thinking{animation:orb-breathe 1.4s ease-in-out infinite}
+.voice-orb--idle{opacity:.45;filter:grayscale(.6)}
+@keyframes orb-spin{to{transform:rotate(360deg)}}
+@keyframes orb-morph{0%,100%{border-radius:50%}33%{border-radius:46% 54% 52% 48%}66%{border-radius:54% 46% 48% 52%}}
+@keyframes orb-breathe{0%,100%{opacity:1}50%{opacity:.7}}
+.voice-mode__caption{min-height:52px;max-width:640px;text-align:center;font-size:18px;line-height:1.45;color:#e8e2d6;padding:0 8px}
+.voice-mode__error{color:#ce70ab}
+.voice-mode__status{margin:10px 0 26px;font-size:13px;color:#95959b}
+.voice-mode__controls{display:flex;gap:28px}
+.voice-btn{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#202022;color:#f4f4f4;border:1px solid #38383b;transition:background .15s}
+.voice-btn:hover{background:#2b2b2e}
+.voice-btn--muted{background:#ce70ab;color:#000;border-color:#ce70ab}
+.voice-btn--close{background:#f4f4f4;color:#000}
+@media (prefers-reduced-motion:reduce){.voice-orb__layer,.voice-orb{animation:none!important}}

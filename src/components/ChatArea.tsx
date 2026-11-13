@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Message, AttachmentInfo } from '../types';
 import { ELLA_AVATAR } from '../assets/ellaAvatar';
+import { speak } from '../services/voice';
 
 interface CodeBlockProps {
   language: string;
@@ -195,26 +196,19 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }));
   };
 
+  const stopSpeakRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopSpeakRef.current?.(), []);
+
   const handleReadAloud = (text: string, index: number) => {
-    if (!('speechSynthesis' in window)) {
-      alert('Seu navegador não possui suporte para síntese de voz.');
-      return;
-    }
-
-    if (speakingIndex === index) {
-      window.speechSynthesis.cancel();
-      setSpeakingIndex(null);
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'pt-BR';
-    utterance.rate = 1.05;
-    utterance.onend = () => setSpeakingIndex(null);
-    utterance.onerror = () => setSpeakingIndex(null);
+    const wasSame = speakingIndex === index;
+    stopSpeakRef.current?.();
+    stopSpeakRef.current = null;
+    if (wasSame) { setSpeakingIndex(null); return; }
     setSpeakingIndex(index);
-    window.speechSynthesis.speak(utterance);
+    stopSpeakRef.current = speak(text, {
+      onEnd: () => setSpeakingIndex((i) => (i === index ? null : i)),
+      onError: (e) => { setSpeakingIndex(null); alert(e.message); },
+    });
   };
 
   const handleExportMarkdown = () => {

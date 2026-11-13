@@ -12,6 +12,7 @@ import {
   FileSearch,
   Mic,
   MicOff,
+  AudioLines,
 } from 'lucide-react';
 import { AttachmentInfo } from '../types';
 import { api } from '../services/api';
@@ -21,6 +22,7 @@ interface ChatInputProps {
   isStreaming: boolean;
   onStopStreaming: () => void;
   placeholder?: string;
+  onOpenVoiceMode?: () => void;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -28,6 +30,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   isStreaming,
   onStopStreaming,
   placeholder = 'Pergunte qualquer coisa para Ella Ribeiro...',
+  onOpenVoiceMode,
 }) => {
   const [content, setContent] = useState('');
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
@@ -260,6 +263,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
             {/* Botão Enviar / Parar Streaming estilo Pill GPT */}
             <div className="flex items-center gap-2">
+              {onOpenVoiceMode && !isStreaming && (
+                <button
+                  type="button"
+                  onClick={onOpenVoiceMode}
+                  className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center active:scale-95"
+                  title="Conversar por voz com a Ella"
+                  aria-label="Abrir modo de voz"
+                >
+                  <AudioLines className="w-4 h-4" />
+                </button>
+              )}
               {isStreaming ? (
                 <button
                   type="button"

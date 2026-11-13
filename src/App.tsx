@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
 import { ChatInput } from './components/ChatInput';
+import { VoiceMode } from './components/VoiceMode';
 import { ProjectsModal } from './components/ProjectsModal';
 import { MemoryModal } from './components/MemoryModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -53,6 +54,7 @@ export const App: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [streamingToken, setStreamingToken] = useState('');
 
   // Modais
@@ -354,6 +356,14 @@ export const App: React.FC = () => {
           onSendMessage={handleSendMessage}
           isStreaming={isStreaming}
           onStopStreaming={() => setIsStreaming(false)}
+          onOpenVoiceMode={() => setIsVoiceOpen(true)}
+        />
+        <VoiceMode
+          open={isVoiceOpen}
+          onClose={() => setIsVoiceOpen(false)}
+          onSend={(text) => handleSendMessage(text, [])}
+          messages={messages}
+          isStreaming={isStreaming}
         />
       </main>
 
