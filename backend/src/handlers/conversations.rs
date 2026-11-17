@@ -55,12 +55,27 @@ pub async fn get_conversation(
     }))
 }
 
+fn sanitize_title(title: &str) -> String {
+    let clean: String = title
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(100)
+        .collect();
+    let trimmed = clean.trim();
+    if trimmed.is_empty() {
+        "Nova conversa".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 pub async fn create_conversation(
     State(state): State<AppState>,
     Json(payload): Json<CreateConversationRequest>,
 ) -> Result<Json<Conversation>, (StatusCode, String)> {
     let id = Uuid::new_v4().to_string();
-    let title = payload.title.unwrap_or_else(|| "Nova conversa".to_string());
+    let raw_title = payload.title.unwrap_or_else(|| "Nova conversa".to_string());
+    let title = sanitize_title(&raw_title);
     let model = payload
         .model
         .unwrap_or_else(|| "meta/llama-3.2-90b-vision-instruct".to_string());
@@ -79,9 +94,10 @@ pub async fn update_conversation(
     Path(id): Path<String>,
     Json(payload): Json<UpdateConversationRequest>,
 ) -> Result<StatusCode, (StatusCode, String)> {
+    let title = sanitize_title(&payload.title);
     state
         .db
-        .update_conversation_title(&id, &payload.title)
+        .update_conversation_title(&id, &title)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 

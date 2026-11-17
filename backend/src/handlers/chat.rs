@@ -24,11 +24,54 @@ pub struct AppState {
     pub orchestrator: Arc<AiOrchestrator>,
 }
 
+fn validate_chat_payload(payload: &SendMessageRequest) -> Result<(), (StatusCode, String)> {
+    if payload.content.trim().is_empty()
+        && payload
+            .attachments
+            .as_ref()
+            .map_or(true, |a| a.is_empty())
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "O conteúdo da mensagem não pode ser vazio.".to_string(),
+        ));
+    }
+
+    if payload.content.len() > 50_000 {
+        return Err((
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "A mensagem excede o limite máximo permitido de 50.000 caracteres por segurança.".to_string(),
+        ));
+    }
+
+    if let Some(ref id) = payload.conversation_id {
+        if id.len() > 100 || !id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Identificador de conversa inválido.".to_string(),
+            ));
+        }
+    }
+
+    if let Some(ref pid) = payload.project_id {
+        if pid.len() > 100 || !pid.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Identificador de projeto inválido.".to_string(),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 pub async fn chat_sync(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(payload): Json<SendMessageRequest>,
 ) -> Result<Json<SendMessageSyncResponse>, (StatusCode, String)> {
+    validate_chat_payload(&payload)?;
+
     let current_user = if let Some(auth_h) = headers.get("Authorization").and_then(|h| h.to_str().ok()) {
         let token = auth_h.strip_prefix("Bearer ").unwrap_or(auth_h).trim();
         state.db.get_user_by_session(token).await.ok().flatten()
@@ -110,6 +153,8 @@ pub async fn chat_stream(
     headers: HeaderMap,
     Json(payload): Json<SendMessageRequest>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, (StatusCode, String)> {
+    validate_chat_payload(&payload)?;
+
     let current_user = if let Some(auth_h) = headers.get("Authorization").and_then(|h| h.to_str().ok()) {
         let token = auth_h.strip_prefix("Bearer ").unwrap_or(auth_h).trim();
         state.db.get_user_by_session(token).await.ok().flatten()

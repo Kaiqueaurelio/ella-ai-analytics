@@ -12,6 +12,7 @@ import {
   FileSearch,
   Mic,
   MicOff,
+  AudioLines,
 } from 'lucide-react';
 import { AttachmentInfo } from '../types';
 import { api } from '../services/api';
@@ -21,13 +22,22 @@ interface ChatInputProps {
   isStreaming: boolean;
   onStopStreaming: () => void;
   placeholder?: string;
+  onOpenVoiceMode?: () => void;
 }
+
+const BLOCKED_EXTENSIONS = [
+  'exe', 'bat', 'cmd', 'sh', 'bash', 'bin', 'php', 'phtml', 'pyc', 'pl',
+  'cgi', 'vbs', 'vbe', 'wsf', 'wsh', 'scr', 'msi', 'msp', 'hta', 'jar',
+];
+const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+const MAX_TEXT_LENGTH = 50_000;
 
 export const ChatInput: React.FC<ChatInputProps> = ({
   onSendMessage,
   isStreaming,
   onStopStreaming,
   placeholder = 'Pergunte qualquer coisa para Ella Ribeiro...',
+  onOpenVoiceMode,
 }) => {
   const [content, setContent] = useState('');
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
@@ -121,6 +131,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleSend = () => {
     if ((!content.trim() && attachments.length === 0) || isStreaming) return;
+    if (content.length > MAX_TEXT_LENGTH) {
+      alert('Sua mensagem excede o limite máximo permitido de 50.000 caracteres por segurança.');
+      return;
+    }
     if (isListening && recognitionRef.current) {
       recognitionRef.current.stop();
       setIsListening(false);
@@ -135,6 +149,24 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
+    const fileList = Array.from(e.target.files);
+
+    for (const file of fileList) {
+      if (file.size > MAX_FILE_SIZE) {
+        alert(`O arquivo "${file.name}" excede o tamanho máximo permitido de 15 MB.`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      if (BLOCKED_EXTENSIONS.includes(ext)) {
+        alert(
+          `O envio de arquivos com a extensão ".${ext}" não é permitido por diretrizes de segurança.`
+        );
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+    }
+
     setIsUploading(true);
     try {
       const uploaded = await api.uploadFiles(e.target.files);
@@ -274,6 +306,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
             {/* Botão Enviar / Parar Streaming estilo Pill GPT */}
             <div className="flex items-center gap-2">
+              {onOpenVoiceMode && !isStreaming && (
+                <button
+                  type="button"
+                  onClick={onOpenVoiceMode}
+                  className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center active:scale-95"
+                  title="Conversar por voz com a Ella"
+                  aria-label="Abrir modo de voz"
+                >
+                  <AudioLines className="w-4 h-4" />
+                </button>
+              )}
               {isStreaming ? (
                 <button
                   type="button"

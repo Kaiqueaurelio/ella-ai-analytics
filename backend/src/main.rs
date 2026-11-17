@@ -7,6 +7,10 @@ mod models;
 use ai::orchestrator::AiOrchestrator;
 use ai::provider::NvidiaNimProvider;
 use axum::{
+    extract::{DefaultBodyLimit, Request},
+    http::{header, HeaderValue},
+    middleware::{self, Next},
+    response::Response,
     routing::{delete, get, patch, post},
     Router,
 };
@@ -18,6 +22,20 @@ use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+async fn security_headers_middleware(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(header::X_XSS_PROTECTION, HeaderValue::from_static("1; mode=block"));
+    headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("strict-origin-when-cross-origin"));
+    headers.insert(
+        header::HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static("camera=(), microphone=(self), geolocation=()"),
+    );
+    res
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -106,8 +124,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .post(handlers::memories::create_project),
         )
         .route("/api/projects/:id", delete(handlers::memories::delete_project))
-        // Upload / Arquivos
-        .route("/api/upload", post(handlers::files::upload_file))
+        // Upload / Arquivos (com limite dedicado de 20 MB)
+        .route(
+            "/api/upload",
+            post(handlers::files::upload_file).layer(DefaultBodyLimit::max(20 * 1024 * 1024)),
+        )
         // Configurações e Modelos
         .route(
             "/api/settings",
@@ -115,6 +136,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .post(handlers::settings::update_settings),
         )
         .route("/api/models", get(handlers::settings::list_models))
+        // Limite global padrão de 2 MB para prevenir ataques de estouro de memória (DoS)
+        .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
+        // Cabeçalhos de Segurança HTTP (OWASP / LGPD)
+        .layer(middleware::from_fn(security_headers_middleware))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state);

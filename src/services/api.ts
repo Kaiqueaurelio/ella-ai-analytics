@@ -410,7 +410,11 @@ export const api = {
         headers: getHeaders(),
       });
 
-      if (res.status === 401 || res.status === 403) return null;
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem('ella_token');
+        localStorage.removeItem('ella_user');
+        return null;
+      }
       if (res.ok) {
         const user: User = await res.json();
         localStorage.setItem('ella_user', JSON.stringify(user));

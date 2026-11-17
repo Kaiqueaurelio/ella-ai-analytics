@@ -20,6 +20,9 @@ impl Database {
     }
 
     async fn init_schema(&self) -> Result<(), sqlx::Error> {
+        // Ativa integridade referencial com cascata no SQLite (segurança LGPD e integridade de dados)
+        let _ = sqlx::query("PRAGMA foreign_keys = ON;").execute(&self.pool).await;
+
         sqlx::query(
             r#"
             CREATE TABLE IF NOT EXISTS users (
