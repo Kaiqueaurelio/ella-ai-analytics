@@ -90,6 +90,52 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isAdmin = currentUser?.role === 'admin';
 
+  // Agrupamento temporal de conversas estilo ChatGPT e Gemini (Hoje, Ontem, Últimos 7 dias, etc.)
+  const getGroupedConversations = () => {
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = query
+      ? conversations.filter((c) => c.title.toLowerCase().includes(query))
+      : conversations;
+
+    if (query) {
+      return [{ label: 'Resultados da Pesquisa', items: filtered }];
+    }
+
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const yesterdayStart = todayStart - 86400000;
+    const last7DaysStart = todayStart - 7 * 86400000;
+    const last30DaysStart = todayStart - 30 * 86400000;
+
+    const groups: { label: string; items: Conversation[] }[] = [
+      { label: 'Hoje', items: [] },
+      { label: 'Ontem', items: [] },
+      { label: 'Últimos 7 dias', items: [] },
+      { label: 'Últimos 30 dias', items: [] },
+      { label: 'Anteriores', items: [] },
+    ];
+
+    filtered.forEach((conv) => {
+      const dateVal = conv.updated_at || conv.created_at;
+      const t = dateVal ? new Date(dateVal).getTime() : NaN;
+      if (isNaN(t) || t >= todayStart) {
+        groups[0].items.push(conv);
+      } else if (t >= yesterdayStart) {
+        groups[1].items.push(conv);
+      } else if (t >= last7DaysStart) {
+        groups[2].items.push(conv);
+      } else if (t >= last30DaysStart) {
+        groups[3].items.push(conv);
+      } else {
+        groups[4].items.push(conv);
+      }
+    });
+
+    return groups.filter((g) => g.items.length > 0);
+  };
+
+  const grouped = getGroupedConversations();
+
   return (
     <aside className={"ella-sidebar w-72 shrink-0 h-full bg-[#101319] border-r border-white/[0.06] flex flex-col select-none text-slate-300 " + (isOpen ? "is-open" : "")}>
       {/* Cabeçalho Minimalista no padrão GPT/Gemini */}
@@ -175,94 +221,104 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </select>
       </div>
 
-      {/* Lista de Histórico de Conversas */}
-      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-        <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-2 py-1">
-          Histórico
-        </div>
-
+      {/* Lista de Histórico de Conversas Agrupado por Data estilo ChatGPT/Gemini */}
+      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-3">
         {conversations.length === 0 ? (
           <div className="text-center py-8 text-xs text-slate-500 px-4">
             Nenhuma conversa encontrada. Comece uma nova!
           </div>
+        ) : grouped.length === 0 ? (
+          <div className="text-center py-8 text-xs text-slate-500 px-4">
+            Nenhuma conversa coincide com a busca.
+          </div>
         ) : (
-          conversations.map((conv) => {
-            const isActive = conv.id === activeConversationId;
-            const isEditing = editingId === conv.id;
-
-            return (
-              <div
-                key={conv.id}
-                onClick={() => { onSelectConversation(conv.id); onClose?.(); }}
-                className={`group relative flex items-center justify-between p-2.5 rounded-lg text-xs cursor-pointer transition-all ${
-                  isActive
-                    ? 'bg-brand-950/60 text-white border border-brand-800/50'
-                    : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 overflow-hidden flex-1 mr-2">
-                  <MessageSquare
-                    className={`w-4 h-4 flex-shrink-0 ${
-                      isActive ? 'text-brand-400' : 'text-slate-500'
-                    }`}
-                  />
-                  {isEditing ? (
-                    <input
-                      type="text"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="bg-slate-950 border border-brand-500 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1"
-                      autoFocus
-                    />
-                  ) : (
-                    <span className="truncate">{conv.title}</span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  {isEditing ? (
-                    <>
-                      <button
-                        onClick={(e) => handleConfirmRename(conv.id, e)}
-                        className="p-1 hover:text-green-400 rounded transition"
-                        title="Salvar"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={handleCancelRename}
-                        className="p-1 hover:text-red-400 rounded transition"
-                        title="Cancelar"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        onClick={(e) => handleStartRename(conv, e)}
-                        className="p-1 hover:text-slate-200 rounded transition"
-                        title="Renomear conversa"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteConversation(conv.id);
-                        }}
-                        className="p-1 hover:text-red-400 rounded transition"
-                        title="Excluir conversa"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  )}
-                </div>
+          grouped.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-2.5 py-1">
+                {group.label}
               </div>
-            );
-          })
+              {group.items.map((conv) => {
+                const isActive = conv.id === activeConversationId;
+                const isEditing = editingId === conv.id;
+
+                return (
+                  <div
+                    key={conv.id}
+                    onClick={() => {
+                      onSelectConversation(conv.id);
+                      onClose?.();
+                    }}
+                    className={`group relative flex items-center justify-between p-2 rounded-xl text-xs cursor-pointer transition-all ${
+                      isActive
+                        ? 'bg-brand-500/15 text-white border border-brand-500/30 shadow-sm'
+                        : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 overflow-hidden flex-1 mr-2 min-w-0">
+                      <MessageSquare
+                        className={`w-3.5 h-3.5 flex-shrink-0 ${
+                          isActive ? 'text-brand-400' : 'text-slate-500'
+                        }`}
+                      />
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="bg-slate-950 border border-brand-500 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none flex-1"
+                          autoFocus
+                        />
+                      ) : (
+                        <span className="truncate">{conv.title}</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                      {isEditing ? (
+                        <>
+                          <button
+                            onClick={(e) => handleConfirmRename(conv.id, e)}
+                            className="p-1 hover:text-green-400 rounded transition"
+                            title="Salvar"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={handleCancelRename}
+                            className="p-1 hover:text-red-400 rounded transition"
+                            title="Cancelar"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={(e) => handleStartRename(conv, e)}
+                            className="p-1 hover:text-slate-200 rounded transition"
+                            title="Renomear conversa"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteConversation(conv.id);
+                            }}
+                            className="p-1 hover:text-red-400 rounded transition"
+                            title="Excluir conversa"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))
         )}
       </div>
 

@@ -156,6 +156,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <div className="ella-chat-composer p-3 sm:p-4 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19] to-transparent">
       <div className="max-w-3xl mx-auto">
+        {/* Botão de Interromper Geração Estilo ChatGPT / Gemini */}
+        {isStreaming && (
+          <div className="flex justify-center mb-2.5 animate-in fade-in slide-in-from-bottom-2">
+            <button
+              type="button"
+              onClick={onStopStreaming}
+              className="flex items-center gap-2 py-1.5 px-4 rounded-full bg-[#181c24] hover:bg-slate-700 text-slate-200 hover:text-white border border-white/10 shadow-xl text-xs font-medium transition active:scale-95"
+            >
+              <Square className="w-3 h-3 fill-current text-brand-400" />
+              <span>Interromper resposta</span>
+            </button>
+          </div>
+        )}
+
         {/* Lista de Anexos Prontos para Envio */}
         {attachments.length > 0 && (
           <div className="mb-2.5 flex flex-wrap gap-2 animate-in fade-in slide-in-from-bottom-1">

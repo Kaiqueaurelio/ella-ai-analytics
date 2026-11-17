@@ -108,12 +108,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/projects/:id", delete(handlers::memories::delete_project))
         // Upload / Arquivos
         .route("/api/upload", post(handlers::files::upload_file))
-        // Configurações
+        // Configurações e Modelos
         .route(
             "/api/settings",
             get(handlers::settings::get_settings)
                 .post(handlers::settings::update_settings),
         )
+        .route("/api/models", get(handlers::settings::list_models))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state);

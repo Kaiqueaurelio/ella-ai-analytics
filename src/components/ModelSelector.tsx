@@ -31,18 +31,23 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   return (
     <div className="relative inline-block text-left" ref={ref}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 py-1.5 px-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-xs text-slate-200 transition shadow-sm"
+        className="flex items-center gap-1.5 py-1 px-2.5 sm:px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/20 text-xs text-slate-200 transition shadow-sm"
+        title="Alterar modelo de inteligência"
       >
         <Sparkles className="w-3.5 h-3.5 text-brand-400" />
-        <span className="font-medium">{activeModel ? activeModel.name : 'Selecionar Modelo'}</span>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
+        <span className="font-medium text-xs truncate max-w-[120px] sm:max-w-none">
+          {activeModel ? activeModel.name.replace(/\s*\([^)]*\)/, '') : 'Modelo'}
+        </span>
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-          <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
-            Inteligência Ella Ribeiro
+        <div className="absolute left-0 sm:right-0 sm:left-auto mt-2 w-72 sm:w-80 rounded-2xl bg-[#141822] border border-white/10 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-white/[0.06] flex items-center justify-between">
+            <span>Modelos de Inteligência</span>
+            <span className="text-[10px] text-brand-400 font-mono">Decode Analytics</span>
           </div>
           <div className="mt-1 space-y-1">
             {models.map((model) => {
@@ -56,20 +61,20 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                   }}
                   className={`w-full text-left p-2.5 rounded-xl transition flex items-start justify-between ${
                     isSelected
-                      ? 'bg-brand-950/70 text-white border border-brand-800/60'
-                      : 'hover:bg-slate-800 text-slate-300'
+                      ? 'bg-brand-500/15 text-white border border-brand-500/30'
+                      : 'hover:bg-white/[0.05] text-slate-300'
                   }`}
                 >
                   <div className="flex-1 pr-2">
                     <div className="flex items-center gap-1.5 font-medium text-xs text-white">
                       {model.name}
                       {model.is_default && (
-                        <span className="text-[10px] bg-brand-500/20 text-brand-300 px-1.5 py-0.5 rounded-full font-normal">
+                        <span className="text-[10px] bg-brand-500/20 text-brand-300 px-1.5 py-0.2 rounded-full font-normal">
                           Padrão
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 leading-tight">
+                    <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
                       {model.description}
                     </div>
                   </div>

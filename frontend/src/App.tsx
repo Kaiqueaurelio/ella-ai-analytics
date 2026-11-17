@@ -9,7 +9,7 @@ import { AuthModal } from './components/AuthModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { LegalModal } from './components/LegalModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
-import { api } from './services/api';
+import { api, DEFAULT_MODELS } from './services/api';
 import { readAccount } from './services/account';
 import { isSupabaseConfigured, supabase } from './integrations/supabase/client';
 import {
@@ -18,6 +18,7 @@ import {
   Conversation,
   Memory,
   Message,
+  ModelInfo,
   Project,
   User,
 } from './types';
@@ -54,6 +55,21 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingToken, setStreamingToken] = useState('');
+
+  // Modelos de Inteligência Artificial
+  const [models, setModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
+  const [selectedModel, setSelectedModel] = useState<string>(
+    settings.default_model || DEFAULT_MODELS[0].id
+  );
+
+  useEffect(() => {
+    api
+      .getModels()
+      .then((m) => {
+        if (m && m.length > 0) setModels(m);
+      })
+      .catch(() => {});
+  }, []);
 
   // Modais
   const [isProjectsOpen, setIsProjectsOpen] = useState(false);
@@ -231,6 +247,22 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleRegenerateLast = () => {
+    if (messages.length === 0 || isStreaming) return;
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+    if (!lastUserMsg) return;
+    let atts: AttachmentInfo[] = [];
+    if (lastUserMsg.attachments) {
+      try {
+        atts =
+          typeof lastUserMsg.attachments === 'string'
+            ? JSON.parse(lastUserMsg.attachments)
+            : lastUserMsg.attachments;
+      } catch {}
+    }
+    handleSendMessage(lastUserMsg.content, atts);
+  };
+
   const handleSendMessage = async (content: string, attachments: AttachmentInfo[], webSearch = false) => {
     if (!content.trim() && attachments.length === 0) return;
 
@@ -258,6 +290,7 @@ export const App: React.FC = () => {
       {
         conversation_id: activeConversationId || undefined,
         content,
+        model: selectedModel,
         attachments: attachments.length ? attachments : undefined,
         project_id: activeProjectId || undefined,
       },
@@ -346,8 +379,12 @@ export const App: React.FC = () => {
           streamingToken={streamingToken}
           isStreaming={isStreaming}
           onQuickPrompt={(prompt) => handleSendMessage(prompt, [])}
+          onRegenerateLast={handleRegenerateLast}
           activeProjectName={activeProject?.name}
           onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+          models={models}
+          selectedModel={selectedModel}
+          onSelectModel={setSelectedModel}
         />
 
         <ChatInput

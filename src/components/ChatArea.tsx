@@ -20,10 +20,12 @@ import {
   Globe,
   Download,
   BarChart3,
+  ChevronDown,
 } from 'lucide-react';
-import { Message, AttachmentInfo } from '../types';
+import { Message, AttachmentInfo, ModelInfo } from '../types';
 import { ELLA_AVATAR } from '../assets/ellaAvatar';
 import { speak } from '../services/voice';
+import { ModelSelector } from './ModelSelector';
 
 interface CodeBlockProps {
   language: string;
@@ -153,6 +155,9 @@ interface ChatAreaProps {
   onRegenerateLast?: () => void;
   activeProjectName?: string;
   onToggleSidebar?: () => void;
+  models?: ModelInfo[];
+  selectedModel?: string;
+  onSelectModel?: (id: string) => void;
 }
 
 export const ChatArea: React.FC<ChatAreaProps> = ({
@@ -163,11 +168,15 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onRegenerateLast,
   activeProjectName,
   onToggleSidebar,
+  models,
+  selectedModel,
+  onSelectModel,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<Record<number, 'up' | 'down' | undefined>>({});
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -182,6 +191,22 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, streamingToken]);
+
+  const handleScroll = () => {
+    if (!scrollRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+    setShowScrollBottom(distanceFromBottom > 120);
+  };
+
+  const scrollToBottom = () => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+  };
 
   const handleCopy = (text: string, index: number) => {
     navigator.clipboard.writeText(text);
@@ -266,12 +291,20 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <span className="font-semibold text-white tracking-tight text-sm">
               Ella Ribeiro
             </span>
-            <span className="text-white/20">·</span>
-            <span className="text-xs text-slate-400 font-normal">Decode Analytics</span>
+            <span className="text-white/20 hidden sm:inline">·</span>
+            <span className="text-xs text-slate-400 font-normal hidden sm:inline">Decode Analytics</span>
           </div>
 
+          {models && models.length > 0 && onSelectModel && (
+            <ModelSelector
+              models={models}
+              selectedModel={selectedModel || models[0].id}
+              onSelectModel={onSelectModel}
+            />
+          )}
+
           {activeProjectName && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.08] px-2.5 py-0.5 rounded-full font-medium">
+            <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.08] px-2.5 py-0.5 rounded-full font-medium">
               📁 {activeProjectName}
             </span>
           )}
@@ -300,7 +333,11 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       </header>
 
       {/* Conteúdo de Mensagens ou Tela Inicial */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6" ref={scrollRef}>
+      <div
+        className="flex-1 overflow-y-auto p-4 sm:p-6 relative"
+        ref={scrollRef}
+        onScroll={handleScroll}
+      >
         {messages.length === 0 && !streamingToken ? (
           <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center px-4">
             {/* Ícone Minimalista Estilo Gemini Glow */}
@@ -539,6 +576,17 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         >
                           <ThumbsDown className="w-3.5 h-3.5" />
                         </button>
+
+                        {onRegenerateLast && index === messages.length - 1 && (
+                          <button
+                            onClick={onRegenerateLast}
+                            disabled={isStreaming}
+                            className="p-1.5 hover:text-slate-200 rounded-lg hover:bg-slate-800 transition text-slate-500 hover:text-white"
+                            title="Regenerar resposta"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -577,11 +625,25 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     >
                       {streamingToken || 'Pensando...'}
                     </ReactMarkdown>
+                    <span className="inline-block w-1.5 h-4 bg-brand-400 ml-1 animate-pulse align-middle" />
                   </div>
                 </div>
               </div>
             )}
           </div>
+        )}
+
+        {/* Botão Flutuante de Rolar para o Final (Estilo ChatGPT / Gemini) */}
+        {showScrollBottom && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="fixed sm:absolute bottom-28 sm:bottom-6 right-6 z-30 w-8 h-8 rounded-full bg-[#1e232d] hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 shadow-xl flex items-center justify-center transition-all transform hover:scale-105 active:scale-95 animate-in fade-in"
+            title="Rolar para as mensagens mais recentes"
+            aria-label="Rolar para o final"
+          >
+            <ChevronDown className="w-4 h-4" />
+          </button>
         )}
       </div>
     </div>

@@ -70,6 +70,7 @@ pub struct AuditLog {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct AssessPolicyRequest {
     pub message_id: Option<String>,
     pub log_id: Option<String>,
@@ -107,6 +108,7 @@ pub struct UpdateConversationRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SendMessageRequest {
     pub conversation_id: Option<String>,
     pub content: String,
@@ -269,6 +271,7 @@ impl Default for AppSettings {
 
 // Modelos de Autenticação (Google, Apple e Sessão)
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct SocialLoginRequest {
     pub provider: String, // "google" | "apple" | "demo"
     pub id_token: Option<String>,

@@ -7,6 +7,7 @@ import {
   ConversationDetail,
   Memory,
   Message,
+  ModelInfo,
   Project,
   User,
   CookiePreferences,
@@ -86,6 +87,41 @@ function normalizeText(text: string): string {
 }
 
 const NVIDIA_MODEL = 'meta/llama-3.2-90b-vision-instruct';
+
+export const DEFAULT_MODELS: ModelInfo[] = [
+  {
+    id: 'meta/llama-3.2-90b-vision-instruct',
+    name: 'Ella Pro (Llama 3.2 90B)',
+    provider: 'NVIDIA NIM / Meta',
+    description: 'Mais inteligente para raciocínio profundo, código e análise analítica.',
+    context_length: 128000,
+    is_default: true,
+  },
+  {
+    id: 'nvidia/llama-3.1-nemotron-70b-instruct',
+    name: 'Ella Ultra (Nemotron 70B)',
+    provider: 'NVIDIA NIM',
+    description: 'Máxima precisão e riqueza de detalhes calibrada pela NVIDIA.',
+    context_length: 128000,
+    is_default: false,
+  },
+  {
+    id: 'meta/llama-3.1-8b-instruct',
+    name: 'Ella Flash (Llama 3.1 8B)',
+    provider: 'NVIDIA NIM / Meta',
+    description: 'Respostas ultra-rápidas para conversas e tarefas do dia a dia.',
+    context_length: 128000,
+    is_default: false,
+  },
+  {
+    id: 'mistralai/mixtral-8x7b-instruct-v0.1',
+    name: 'Ella Visionary (Mixtral 8x7B)',
+    provider: 'NVIDIA NIM / Mistral',
+    description: 'Excelente para criatividade, síntese de ideias e redação.',
+    context_length: 128000,
+    is_default: false,
+  },
+];
 
 export const ELLA_SYSTEM_PROMPT = `Você é Ella Ribeiro. Seu nome é simplesmente Ella Ribeiro.
 Você é uma assistente de inteligência artificial de propósito geral, desenvolvida pela Decode Analytics e criada por Kaique Aurélio.
@@ -836,6 +872,20 @@ export const api = {
       });
     }
     return attachments;
+  },
+
+  // Modelos de Inteligência Artificial
+  async getModels(): Promise<ModelInfo[]> {
+    try {
+      const res = await fetch(`${API_BASE}/models`, { headers: getHeaders() });
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list) && list.length > 0) return list;
+      }
+    } catch {
+      // fallback
+    }
+    return DEFAULT_MODELS;
   },
 
   // Configurações
