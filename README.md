@@ -98,3 +98,7 @@ Distribuído sob a licença MIT. Consulte LICENSE.
 ## Autoria
 
 Desenvolvido por [Kaique Aurélio](https://github.com/Kaiqueaurelio), na [Decode Analytics](https://github.com/Kaiqueaurelio).
+
+## Dependência de autenticação
+
+O fluxo de autenticação do frontend importa `@lovable.dev/cloud-auth-js` e também usa Supabase. Esse pacote é uma dependência ativa; removê-lo requer substituir e validar o fluxo de login antes de alterar a configuração.
