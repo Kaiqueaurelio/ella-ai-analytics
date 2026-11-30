@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ella-ai-engine"
 version = "0.2.0"
-description = "Motor de Inteligência Artificial, Processamento de Linguagem Natural e Visão Computacional da Ella Ribeiro"
+description = "API demonstrativa Python do projeto Ella Ribeiro"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -30,3 +30,7 @@ dev = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
