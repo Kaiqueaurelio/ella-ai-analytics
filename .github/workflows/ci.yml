@@ -1,0 +1,38 @@
+name: CI - AI Engine & Backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-ai-tests:
+    name: Python AI Engine Testes & Validação
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Executar Testes Unitários de IA
+        run: |
+          cd ai-engine
+          PYTHONPATH=. python3 -m unittest discover tests
+
+  rust-backend-check:
+    name: Rust Backend Compilação & Verificação
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verificar Backend Rust
+        run: |
+          cd backend
+          cargo check
