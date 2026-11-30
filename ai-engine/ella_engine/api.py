@@ -1,25 +1,40 @@
+import logging
+import os
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
+from ella_engine.processor import EllaAIProcessor
 from ella_engine.schemas import (
     ModelInferenceRequest,
     ModelInferenceResponse,
     VisionAnalysisRequest,
     VisionAnalysisResponse,
 )
-from ella_engine.processor import EllaAIProcessor
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Ella Ribeiro AI Engine API",
-    description="Microserviço em Python para inferência de linguagem natural e visão computacional da Ella",
+    description="API Python da Ella Ribeiro. As respostas atuais do processador são demonstrativas.",
     version="0.2.0",
 )
 
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "ELLA_ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 processor = EllaAIProcessor()
@@ -30,27 +45,29 @@ def health_check():
     return {
         "status": "healthy",
         "service": "ella-ai-engine",
-        "creator": "Kaique Aurélio",
         "version": "0.2.0",
     }
 
 
 @app.post("/v1/chat/completions", response_model=ModelInferenceResponse)
-async def chat_completion(request: ModelInferenceRequest):
+def chat_completion(request: ModelInferenceRequest):
     try:
-        return await processor.generate_response(request)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        return processor.generate_response(request)
+    except Exception as error:
+        logger.exception("Chat completion failed")
+        raise HTTPException(status_code=500, detail="Internal server error") from error
 
 
 @app.post("/v1/vision/analyze", response_model=VisionAnalysisResponse)
-async def vision_analyze(request: VisionAnalysisRequest):
+def vision_analyze(request: VisionAnalysisRequest):
     try:
-        return await processor.analyze_vision(request)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        return processor.analyze_vision(request)
+    except Exception as error:
+        logger.exception("Vision analysis failed")
+        raise HTTPException(status_code=500, detail="Internal server error") from error
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("ella_engine.api:app", host="0.0.0.0", port=8000, reload=True)
+
+    uvicorn.run("ella_engine.api:app", host="127.0.0.1", port=8000, reload=True)
