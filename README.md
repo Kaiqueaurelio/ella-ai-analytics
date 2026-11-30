@@ -12,18 +12,18 @@ Projeto experimental de assistente de IA com frontend web em TypeScript, backend
 
 ## Arquitetura
 
-\`\`\`mermaid
+```mermaid
 flowchart LR
     Web[Frontend web<br/>TypeScript] --> Rust[Backend<br/>Rust]
     Rust -->|integração em evolução| AI[AI Engine API<br/>Python + FastAPI]
     AI --> Demo[Processador demonstrativo]
     CI[GitHub Actions] --> AI
     CI --> Rust
-\`\`\`
+```
 
 ## Estrutura
 
-\`\`\`text
+```text
 .
 ├── ai-engine/
 │   ├── ella_engine/       # API, processador e schemas Python
@@ -34,19 +34,19 @@ flowchart LR
 ├── src/                   # Aplicação web TypeScript
 ├── supabase/              # Configuração e migrações do Supabase
 └── .github/workflows/     # CI Python e Rust
-\`\`\`
+```
 
 ## Executar o motor Python
 
 Requisitos: Python 3.10 ou superior.
 
-\`\`\`bash
+```bash
 cd ai-engine
 python -m pip install -e ".[dev]"
 ruff check ella_engine tests
 python -m unittest discover -s tests
 uvicorn ella_engine.api:app --reload --host 127.0.0.1 --port 8000
-\`\`\`
+```
 
 A documentação interativa da API fica em http://127.0.0.1:8000/docs. O endpoint GET /health verifica se o serviço iniciou.
 
@@ -66,18 +66,18 @@ Por padrão, a API aceita chamadas dos servidores locais Vite em localhost:5173 
 
 ## Executar o backend Rust
 
-\`\`\`bash
+```bash
 cd backend
 cargo check
 cargo run
-\`\`\`
+```
 
 ## Executar o frontend
 
-\`\`\`bash
+```bash
 npm install
 npm run dev
-\`\`\`
+```
 
 ## CI
 
