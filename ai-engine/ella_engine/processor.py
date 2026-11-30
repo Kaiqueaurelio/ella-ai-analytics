@@ -33,8 +33,8 @@ class EllaAIProcessor:
         self.prepare_context(request.messages)
 
         response_text = (
-            "O motor Python está em modo demonstrativo e ainda não está conectado "
-            "a um modelo de linguagem."
+            "Olá, eu sou a Ella Ribeiro. Este motor Python está em modo demonstrativo "
+            "e ainda não está conectado a um modelo de linguagem."
         )
 
         return ModelInferenceResponse(
