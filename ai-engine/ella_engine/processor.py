@@ -1,5 +1,6 @@
 import time
 from typing import List
+
 from ella_engine.schemas import (
     ChatMessage,
     ModelInferenceRequest,
@@ -10,55 +11,44 @@ from ella_engine.schemas import (
 
 
 class EllaAIProcessor:
-    """
-    Núcleo de orquestração de IA e processamento da Ella Ribeiro.
-    Executa sanitização, injeção de persona e análise multimodal.
-    """
+    """Processador demonstrativo enquanto os provedores de IA são integrados."""
 
-    def __init__(self, default_model: str = "ella-core-neural"):
+    def __init__(self, default_model: str = "demo-placeholder"):
         self.default_model = default_model
         self.system_prompt = (
-            "Você é a Ella Ribeiro, uma inteligência artificial criada por Kaique Aurélio "
-            "na Decode Analytics. Você é articulada, analítica, focada em engenharia de software, "
-            "ciência da computação e tecnologia de ponta."
+            "Você é a Ella Ribeiro, uma assistente criada por Kaique Aurélio "
+            "na Decode Analytics, com foco em engenharia de software, "
+            "ciência da computação e tecnologia."
         )
 
     def prepare_context(self, messages: List[ChatMessage]) -> List[ChatMessage]:
-        """Garante que a persona da Ella esteja presente no contexto."""
+        """Inclui a persona padrão quando a conversa ainda não tem mensagem de sistema."""
         if not messages or messages[0].role != "system":
-            return [ChatMessage(role="system", content=self.system_prompt)] + messages
+            return [ChatMessage(role="system", content=self.system_prompt), *messages]
         return messages
 
     def generate_response(self, request: ModelInferenceRequest) -> ModelInferenceResponse:
-        """Gera resposta contextualizada para mensagens de chat."""
-        start_time = time.time()
-        context = self.prepare_context(request.messages)
-
-        user_queries = [m.content for m in context if m.role == "user"]
-        last_query = user_queries[-1] if user_queries else ""
+        """Retorna uma resposta explícita de demonstração; não chama um modelo externo."""
+        start_time = time.perf_counter()
+        self.prepare_context(request.messages)
 
         response_text = (
-            f"Olá! Eu sou a Ella Ribeiro. Processei sua solicitação com precisão: '{last_query}'. "
-            f"Estou pronta para apoiar seu desenvolvimento de software, arquitetura e análise de dados."
+            "O motor Python está em modo demonstrativo e ainda não está conectado "
+            "a um modelo de linguagem."
         )
 
-        latency = (time.time() - start_time) * 1000
         return ModelInferenceResponse(
             content=response_text,
             model=self.default_model,
             total_tokens=len(response_text.split()),
-            latency_ms=round(latency, 2),
+            latency_ms=round((time.perf_counter() - start_time) * 1000, 2),
         )
 
     def analyze_vision(self, request: VisionAnalysisRequest) -> VisionAnalysisResponse:
-        """Executa processamento visual de imagem e OCR."""
-        labels = ["visual-feature", "ai-processed", "ocr-ready"]
-        description = (
-            f"Imagem processada com sucesso pelo pipeline de visão da Ella. "
-            f"Prompt aplicado: '{request.prompt}'."
-        )
+        """Informa que a integração de visão ainda não está implementada."""
+        del request
         return VisionAnalysisResponse(
-            description=description,
-            labels=labels,
-            confidence=0.98,
+            description="Análise visual indisponível: o motor ainda não está conectado a um modelo de visão.",
+            labels=["not-implemented"],
+            confidence=0.0,
         )
