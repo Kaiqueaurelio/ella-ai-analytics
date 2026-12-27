@@ -189,7 +189,7 @@ const MessageBubble = memo(function MessageBubble({
             alt="Ella Ribeiro"
             className="block w-full h-full object-cover"
             onError={(e) => {
-              e.currentTarget.src = '/ella-avatar.png';
+              e.currentTarget.src = '/ella-avatar-humano.png';
             }}
           />
         </div>
@@ -427,7 +427,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               alt="Ella Ribeiro"
               className="block w-full h-full object-cover"
               onError={(e) => {
-                e.currentTarget.src = '/ella-avatar.png';
+                e.currentTarget.src = '/ella-avatar-humano.png';
               }}
             />
           </div>
@@ -483,7 +483,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   alt="Ella Ribeiro"
                   className="block w-full h-full rounded-full object-cover"
                   onError={(e) => {
-                    e.currentTarget.src = '/ella-avatar.png';
+                    e.currentTarget.src = '/ella-avatar-humano.png';
                   }}
                 />
               </div>
@@ -594,7 +594,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     alt="Ella Ribeiro"
                     className="block w-full h-full object-cover"
                     onError={(e) => {
-                      e.currentTarget.src = '/ella-avatar.png';
+                      e.currentTarget.src = '/ella-avatar-humano.png';
                     }}
                   />
                 </div>

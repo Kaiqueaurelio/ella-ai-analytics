@@ -147,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               alt="Ella Ribeiro"
               className="block w-full h-full object-cover"
               onError={(e) => {
-                e.currentTarget.src = '/ella-avatar.png';
+                e.currentTarget.src = '/ella-avatar-humano.png';
               }}
             />
           </div>
