@@ -191,6 +191,8 @@ export const api = {
       project_id?: string;
       regenerate?: boolean;
       client_turn_id?: string;
+      mode?: string;
+      temperature?: number;
     },
     onToken: (token: string) => void,
     onError: (err: string, conversationId?: string) => void,
@@ -216,6 +218,8 @@ export const api = {
             project_id: params.project_id || null,
             regenerate: params.regenerate || false,
             client_turn_id: params.client_turn_id || null,
+            mode: params.mode || null,
+            temperature: params.temperature ?? null,
           }),
           signal: controller.signal,
         });

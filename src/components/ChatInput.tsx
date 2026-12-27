@@ -1,13 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Send,
-  Paperclip,
-  X,
-  Square,
-  Loader2,
+  ArrowUp,
+  Brain,
+  FolderKanban,
   Mic,
   MicOff,
   AudioLines,
+  Paperclip,
+  Plus,
+  Square,
+  X,
+  Loader2,
 } from 'lucide-react';
 import { AttachmentInfo } from '../types';
 import { api } from '../services/api';
@@ -18,6 +21,10 @@ interface ChatInputProps {
   onStopStreaming: () => void;
   placeholder?: string;
   onOpenVoiceMode?: () => void;
+  onOpenMemories?: () => void;
+  onOpenProjects?: () => void;
+  /** Sugestão tocada: pré-preenche o composer sem enviar (padrão SKYNET). */
+  draft?: { text: string; nonce: number } | null;
 }
 
 const BLOCKED_EXTENSIONS = [
@@ -31,14 +38,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onSendMessage,
   isStreaming,
   onStopStreaming,
-  placeholder = 'Pergunte qualquer coisa para Ella Ribeiro...',
+  placeholder = 'Pergunte qualquer coisa para a Ella…',
   onOpenVoiceMode,
+  onOpenMemories,
+  onOpenProjects,
+  draft,
 }) => {
   const [content, setContent] = useState('');
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -115,6 +126,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
   }, [content]);
 
+  useEffect(() => {
+    if (!draft) return;
+    setContent(draft.text);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
+  }, [draft]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -179,7 +202,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <div className="ella-chat-composer p-3 sm:p-4 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19] to-transparent">
       <div className="max-w-3xl mx-auto">
-        {/* Botão de Interromper Geração Estilo ChatGPT / Gemini */}
+        {/* Interromper geração */}
         {isStreaming && (
           <div className="flex justify-center mb-2.5 animate-in fade-in slide-in-from-bottom-2">
             <button
@@ -223,8 +246,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </p>
         )}
 
-        {/* Caixa de Entrada Estilo GPT */}
-        <div className="relative rounded-2xl bg-[#181c24] border border-white/[0.08] focus-within:border-white/20 shadow-xl transition duration-150 flex flex-col p-2 sm:p-2.5">
+        {/* Composer em pílula: + ferramentas reais, microfone e enviar */}
+        <div className="relative rounded-[1.75rem] border border-white/[0.09] bg-[#151922] p-2 shadow-xl transition focus-within:border-brand-400/50">
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            className="hidden"
+            multiple
+          />
           <textarea
             ref={textareaRef}
             rows={1}
@@ -232,102 +262,156 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onChange={(e) => setContent(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="ella-chat-textarea w-full bg-transparent px-3 pt-2 pb-3 text-base text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[52px] max-h-[220px] leading-relaxed"
+            aria-label="Mensagem para a Ella Ribeiro"
+            className="ella-chat-textarea max-h-[220px] min-h-[52px] w-full resize-none bg-transparent px-3 pb-2 pt-2 text-base leading-relaxed text-slate-100 placeholder-slate-500 focus:outline-none"
           />
 
-          <div className="flex items-center justify-between pt-1 px-1">
-            {/* Ferramentas Estilo GPT / Gemini */}
-            <div className="flex items-center gap-1">
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                className="hidden"
-                multiple
-              />
-              
-              {/* Botão Anexar Arquivos */}
+          <div className="flex items-center justify-between px-1">
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading || isStreaming}
-                className="p-2.5 sm:p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 text-xs"
-                title="Anexar documentos ou código"
+                onClick={() => setIsToolsOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={isToolsOpen}
+                aria-label="Abrir ferramentas"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.07] hover:text-white"
               >
                 {isUploading ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
+                  <Loader2 className="h-5 w-5 animate-spin text-brand-400" />
                 ) : (
-                  <Paperclip className="w-4 h-4" />
+                  <Plus className={`h-5 w-5 transition-transform ${isToolsOpen ? 'rotate-45' : ''}`} />
                 )}
-                <span className="hidden sm:inline font-medium">Anexar</span>
               </button>
-              {/* Botão de Ditado por Voz */}
+
+              {isToolsOpen && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Fechar ferramentas"
+                    className="fixed inset-0 z-40 bg-black/50 sm:hidden"
+                    onClick={() => setIsToolsOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    aria-label="Ferramentas da Ella"
+                    className="fixed inset-x-3 bottom-3 z-50 rounded-3xl border border-white/10 bg-[#141822] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 sm:w-80 sm:rounded-2xl sm:pb-2"
+                  >
+                    <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Ferramentas
+                    </div>
+                    {[
+                      {
+                        icon: Paperclip,
+                        title: 'Anexar arquivo de texto',
+                        desc: 'Documentos e código em texto a Ella lê na conversa.',
+                        action: () => fileInputRef.current?.click(),
+                        disabled: isUploading || isStreaming,
+                      },
+                      {
+                        icon: Mic,
+                        title: isListening ? 'Parar ditado' : 'Ditar por voz',
+                        desc: 'Fale em português e o texto entra no composer.',
+                        action: toggleListening,
+                        disabled: isStreaming,
+                      },
+                      ...(onOpenVoiceMode
+                        ? [{
+                            icon: AudioLines,
+                            title: 'Conversar por voz',
+                            desc: 'Modo de voz com a Ella, falando e ouvindo.',
+                            action: onOpenVoiceMode,
+                            disabled: isStreaming,
+                          }]
+                        : []),
+                      ...(onOpenMemories
+                        ? [{
+                            icon: Brain,
+                            title: 'Memórias',
+                            desc: 'O que a Ella guarda sobre você, sob seu controle.',
+                            action: onOpenMemories,
+                            disabled: false,
+                          }]
+                        : []),
+                      ...(onOpenProjects
+                        ? [{
+                            icon: FolderKanban,
+                            title: 'Projetos',
+                            desc: 'Contexto organizado por projeto nas conversas.',
+                            action: onOpenProjects,
+                            disabled: false,
+                          }]
+                        : []),
+                    ].map((tool) => (
+                      <button
+                        key={tool.title}
+                        type="button"
+                        role="menuitem"
+                        disabled={tool.disabled}
+                        onClick={() => {
+                          setIsToolsOpen(false);
+                          tool.action();
+                        }}
+                        className="flex min-h-11 w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <tool.icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
+                        <span>
+                          <span className="block text-sm font-medium text-white">{tool.title}</span>
+                          <span className="mt-0.5 block text-xs leading-snug text-slate-400">{tool.desc}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={toggleListening}
                 disabled={isStreaming}
-                className={`p-2.5 sm:p-1.5 rounded-lg transition flex items-center gap-1.5 text-xs font-medium ${
+                aria-label={isListening ? 'Parar gravação' : 'Ditar por voz'}
+                title={isListening ? 'Parar gravação' : 'Ditar por voz (pt-BR)'}
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition ${
                   isListening
-                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
-                    : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                    ? 'animate-pulse border border-rose-500/40 bg-rose-500/20 text-rose-300'
+                    : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
                 }`}
-                title={isListening ? 'Parar gravação' : 'Falar por voz (reconhecimento pt-BR)'}
-                aria-label={isListening ? 'Parar gravação' : 'Gravar áudio'}
               >
-                {isListening ? (
-                  <MicOff className="w-4 h-4 text-rose-400" />
-                ) : (
-                  <Mic className="w-4 h-4" />
-                )}
-                <span className="hidden sm:inline">
-                  {isListening ? 'Ouvindo...' : 'Voz'}
-                </span>
+                {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
               </button>
-            </div>
-
-            {/* Botão Enviar / Parar Streaming estilo Pill GPT */}
-            <div className="flex items-center gap-2">
-              {onOpenVoiceMode && !isStreaming && (
-                <button
-                  type="button"
-                  onClick={onOpenVoiceMode}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center active:scale-95"
-                  title="Conversar por voz com a Ella"
-                  aria-label="Abrir modo de voz"
-                >
-                  <AudioLines className="w-4 h-4" />
-                </button>
-              )}
               {isStreaming ? (
                 <button
                   type="button"
                   onClick={onStopStreaming}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-white hover:bg-slate-200 text-slate-950 transition flex items-center justify-center shadow-md active:scale-95"
-                  title="Interromper geração"
+                  aria-label="Interromper resposta"
+                  title="Interromper resposta"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-950 shadow-md transition hover:bg-slate-200 active:scale-95"
                 >
-                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <Square className="h-4 w-4 fill-current" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleSend}
                   disabled={!content.trim() && attachments.length === 0}
-                  className={`w-10 h-10 sm:w-8 sm:h-8 rounded-xl transition flex items-center justify-center shadow-sm active:scale-95 ${
-                    content.trim() || attachments.length > 0
-                      ? 'bg-white text-slate-950 hover:bg-slate-200'
-                      : 'bg-white/[0.06] text-slate-500 cursor-not-allowed'
-                  }`}
+                  aria-label="Enviar mensagem"
                   title="Enviar mensagem"
+                  className={`flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition active:scale-95 ${
+                    content.trim() || attachments.length > 0
+                      ? 'bg-brand-400 text-slate-950 hover:bg-brand-300'
+                      : 'cursor-not-allowed bg-white/[0.06] text-slate-500'
+                  }`}
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <ArrowUp className="h-5 w-5" />
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        <div className="mt-2 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-          <span>Ella Ribeiro pode cometer erros. Verifique informações importantes.</span>
+        <div className="mt-2 text-center text-[11px] text-slate-500">
+          Ella Ribeiro pode cometer erros. Verifique informações importantes.
         </div>
       </div>
     </div>

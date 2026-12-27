@@ -123,6 +123,12 @@ pub struct SendMessageRequest {
     /// (ex.: conexão caiu depois de o servidor salvar) não duplica a mensagem.
     #[serde(default)]
     pub client_turn_id: Option<String>,
+    /// Modo de resposta em linguagem humana: "rapido" | "equilibrado" | "profundo".
+    #[serde(default)]
+    pub mode: Option<String>,
+    /// Temperatura do modo escolhido; o servidor limita ao intervalo seguro.
+    #[serde(default)]
+    pub temperature: Option<f32>,
 }
 
 #[derive(Debug, Serialize)]

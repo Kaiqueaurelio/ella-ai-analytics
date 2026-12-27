@@ -3,6 +3,15 @@ import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
 import { ChatInput } from './components/ChatInput';
 import { AuthModal } from './components/AuthModal';
+import { Landing } from './components/Landing';
+import {
+  DEFAULT_MODE,
+  getMode,
+  isEllaModeId,
+  modeFromSettings,
+  modelIdForMode,
+  type EllaModeId,
+} from './services/modes';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { api, DEFAULT_MODELS, DEFAULT_SETTINGS } from './services/api';
 import { setVoice, ELLA_VOICES, type EllaVoice } from './services/voice';
@@ -58,7 +67,13 @@ export const App: React.FC = () => {
   const [loadError, setLoadError] = useState('');
   const [serverWaking, setServerWaking] = useState(false);
   const [models, setModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
-  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_MODELS[0].id);
+  const [selectedMode, setSelectedMode] = useState<EllaModeId>(() => {
+    const saved = localStorage.getItem('ella_mode');
+    return isEllaModeId(saved) ? saved : DEFAULT_MODE;
+  });
+  const [draft, setDraft] = useState<{ text: string; nonce: number } | null>(null);
+  // Pergunta escrita na landing antes do login: enviada de verdade após entrar.
+  const pendingPromptRef = useRef<string | null>(null);
 
   const [isProjectsOpen, setIsProjectsOpen] = useState(false);
   const [isMemoriesOpen, setIsMemoriesOpen] = useState(false);
@@ -91,11 +106,11 @@ export const App: React.FC = () => {
     setMemories(mems);
     setSettings(userSettings);
     setModels(modelList);
-    setSelectedModel((prev) =>
-      modelList.some((m) => m.id === prev)
-        ? prev
-        : modelList.find((m) => m.id === userSettings.default_model)?.id || modelList[0].id,
-    );
+    if (!localStorage.getItem('ella_mode')) {
+      setSelectedMode(
+        modeFromSettings(userSettings.default_model, userSettings.temperature, modelList),
+      );
+    }
     if (userSettings.voice_name && ELLA_VOICES.includes(userSettings.voice_name as EllaVoice)) {
       setVoice(userSettings.voice_name as EllaVoice);
     }
@@ -200,8 +215,11 @@ export const App: React.FC = () => {
       attachments: AttachmentInfo[],
       regenerate = false,
       retry?: { conversationId: string; clientTurnId: string },
+      userOverride?: User,
     ) => {
-      if (!currentUser) {
+      if (!currentUser && !userOverride) {
+        // Deslogado: guarda o texto e abre o login sem perder a pergunta.
+        if (content.trim()) pendingPromptRef.current = content;
         setIsAuthOpen(true);
         return;
       }
@@ -246,7 +264,9 @@ export const App: React.FC = () => {
         {
           conversation_id: conversationId,
           content,
-          model: selectedModel,
+          model: modelIdForMode(getMode(selectedMode), models),
+          mode: selectedMode,
+          temperature: getMode(selectedMode).temperature,
           attachments: attachments.length ? attachments : undefined,
           project_id: activeProjectId || undefined,
           regenerate,
@@ -282,7 +302,7 @@ export const App: React.FC = () => {
         },
       );
     },
-    [currentUser, isStreaming, activeConversationId, selectedModel, activeProjectId],
+    [currentUser, isStreaming, activeConversationId, selectedMode, models, activeProjectId],
   );
 
   const handleStopStreaming = () => {
@@ -367,6 +387,16 @@ export const App: React.FC = () => {
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Falha ao carregar seus dados.');
     }
+    const pending = pendingPromptRef.current;
+    if (pending) {
+      pendingPromptRef.current = null;
+      handleSendMessage(pending, [], false, undefined, user);
+    }
+  };
+
+  const handleSelectMode = (mode: EllaModeId) => {
+    setSelectedMode(mode);
+    localStorage.setItem('ella_mode', mode);
   };
 
   const activeProject = projects.find((p) => p.id === activeProjectId);
@@ -384,30 +414,16 @@ export const App: React.FC = () => {
 
   if (!currentUser) {
     return (
-      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-5 bg-[#0d0f12] px-6 text-center text-slate-200">
-        <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="h-24 w-24 rounded-full object-cover border-2 border-brand-400/40 shadow-xl" />
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">Ella Ribeiro</h1>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-            Sua assistente de IA da Decode Analytics, criada por Kaique Aurélio.
-            Entre com Google para conversar — seu histórico fica salvo na sua conta.
-          </p>
-        </div>
-        {loadError && (
-          <p role="alert" className="max-w-md rounded-2xl border border-rose-900/60 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-            {loadError}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => setIsAuthOpen(true)}
-          className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 active:scale-[0.98]"
-        >
-          Entrar com Google
-        </button>
-        <button type="button" onClick={() => handleOpenLegal('privacy')} className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-300">
-          Privacidade e termos
-        </button>
+      <>
+        <Landing
+          loadError={loadError}
+          onLogin={() => setIsAuthOpen(true)}
+          onAsk={(prompt) => {
+            pendingPromptRef.current = prompt;
+            setIsAuthOpen(true);
+          }}
+          onOpenLegal={handleOpenLegal}
+        />
         <AuthModal
           isOpen={isAuthOpen}
           onClose={() => setIsAuthOpen(false)}
@@ -416,7 +432,7 @@ export const App: React.FC = () => {
         />
         <Suspense fallback={null}>{isLegalOpen && <LegalModal isOpen onClose={() => setIsLegalOpen(false)} initialTab={legalInitialTab} />}</Suspense>
         <CookieConsentBanner onOpenPrivacyPolicy={() => handleOpenLegal('privacy')} />
-      </div>
+      </>
     );
   }
 
@@ -467,13 +483,12 @@ export const App: React.FC = () => {
           messages={messages}
           streamingToken={streamingToken}
           isStreaming={isStreaming}
-          onQuickPrompt={(prompt) => handleSendMessage(prompt, [])}
+          onSuggestion={(prompt) => setDraft({ text: prompt, nonce: Date.now() })}
           onRegenerateLast={handleRegenerateLast}
           activeProjectName={activeProject?.name}
           onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
-          models={models}
-          selectedModel={selectedModel}
-          onSelectModel={setSelectedModel}
+          selectedMode={selectedMode}
+          onSelectMode={handleSelectMode}
           userName={settings.user_name || currentUser.name}
           chatError={chatError}
           onRetry={handleRetry}
@@ -483,6 +498,9 @@ export const App: React.FC = () => {
           isStreaming={isStreaming}
           onStopStreaming={handleStopStreaming}
           onOpenVoiceMode={() => setIsVoiceOpen(true)}
+          onOpenMemories={() => setIsMemoriesOpen(true)}
+          onOpenProjects={() => setIsProjectsOpen(true)}
+          draft={draft}
         />
         <Suspense fallback={null}>
         {isVoiceOpen && <VoiceMode
@@ -521,7 +539,9 @@ export const App: React.FC = () => {
         models={models}
         onSettingsUpdated={(newSettings) => {
           setSettings(newSettings);
-          setSelectedModel(newSettings.default_model);
+          handleSelectMode(
+            modeFromSettings(newSettings.default_model, newSettings.temperature, models),
+          );
         }}
         onOpenMemories={() => {
           setIsSettingsOpen(false);

@@ -459,7 +459,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <section className="space-y-2">
                 <h3 className="text-base font-semibold text-white">3. Contratos de Processamento de Dados (DPA)</h3>
                 <p className="text-xs text-slate-300">
-                  Todos os provedores de infraestrutura utilizados (Render para hospedagem de servidores e NVIDIA NIM para inferência do modelo Meta LLaMA 3.2 90B) operam sob acordos rígidos de processamento de dados (Data Processing Agreements), proibindo o uso das suas mensagens privadas para treinamento público de modelos de terceiros.
+                  Todos os provedores de infraestrutura utilizados (Render para hospedagem de servidores e NVIDIA NIM para inferência de IA) operam sob acordos rígidos de processamento de dados (Data Processing Agreements), proibindo o uso das suas mensagens privadas para treinamento público de modelos de terceiros.
                 </p>
               </section>
             </div>

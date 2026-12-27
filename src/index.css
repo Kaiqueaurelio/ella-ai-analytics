@@ -34,7 +34,7 @@
   }
 }
 
-/* Blocos de código estilizados no padrão moderno do Gemini e ChatGPT */
+/* Blocos de código */
 pre {
   background-color: #12151c !important;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -48,7 +48,7 @@ pre {
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.88em;
-  color: #c4b5fd;
+  color: #5eead4;
 }
 
 p code {
@@ -59,7 +59,7 @@ p code {
   color: #e2e8f0;
 }
 
-/* Gemini aurora gradient animation */
+/* Brilho discreto do avatar (identidade Ella) */
 @keyframes geminiGlow {
   0%, 100% {
     opacity: 0.4;
@@ -71,14 +71,14 @@ p code {
   }
 }
 
-.gemini-aura {
+.ella-aura {
   animation: geminiGlow 6s ease-in-out infinite;
 }
 
 @media (max-width: 767px) {
   .ella-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 70; width: min(86vw, 340px); max-width: 340px; height: 100dvh; padding-bottom: env(safe-area-inset-bottom); transform: translateX(-105%); transition: transform 220ms ease; box-shadow: 24px 0 60px rgba(0,0,0,.38); will-change: transform; }
   .ella-sidebar.is-open { transform: translateX(0); }
-  .ella-sidebar-close, .ella-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; color: #c4b5fd; background: rgba(255,255,255,.06); }
+  .ella-sidebar-close, .ella-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 auto; border-radius: 12px; color: #5eead4; background: rgba(255,255,255,.06); }
   .ella-mobile-backdrop { position: fixed; inset: 0; z-index: 60; border: 0; background: rgba(0,0,0,.62); backdrop-filter: blur(2px); }
   .ella-chat-composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .ella-chat-textarea { min-height: 72px; max-height: 38dvh; font-size: 17px; line-height: 1.55; touch-action: pan-y; }
@@ -91,7 +91,7 @@ p code {
   .ella-chat-composer { padding-left: 8px; padding-right: 8px; }
   .ella-chat-textarea { font-size: 16px; min-height: 64px; }
 }
-@media (prefers-reduced-motion: reduce) { .gemini-aura { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ella-aura { animation: none; } }
 
 /* ===== Modo de voz (estilo ChatGPT) ===== */
 .voice-mode{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:28px 20px 40px;background:radial-gradient(circle at 50% 40%,#1a1410 0%,#000 70%);color:#f4f4f4;animation:voice-in .25s ease-out}
@@ -137,10 +137,10 @@ p code {
 .ella-markdown li { margin: 0.3em 0; }
 .ella-markdown li > ul, .ella-markdown li > ol { margin: 0.3em 0; }
 .ella-markdown blockquote {
-  border-left: 3px solid rgba(167, 139, 250, 0.55);
+  border-left: 3px solid rgba(45, 212, 191, 0.55);
   padding-left: 0.9em; margin: 0.8em 0; color: #cbd5e1;
 }
-.ella-markdown a { color: #c4b5fd; text-decoration: underline; text-underline-offset: 2px; }
+.ella-markdown a { color: #5eead4; text-decoration: underline; text-underline-offset: 2px; }
 .ella-markdown strong { color: #fff; font-weight: 650; }
 .ella-markdown hr { border: 0; border-top: 1px solid rgba(255,255,255,0.12); margin: 1.2em 0; }
 .ella-markdown table { border-collapse: collapse; margin: 0.8em 0; font-size: 0.875rem; }

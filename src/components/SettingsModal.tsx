@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Brain, Download, LogOut, Trash2, Volume2, Loader2, Check } from 'lucide-react';
 import { AppSettings, ModelInfo, User } from '../types';
 import { api } from '../services/api';
+import { ELLA_MODES, modeFromSettings, modelIdForMode } from '../services/modes';
 import { ELLA_VOICES, getVoice, setVoice, speak, type EllaVoice } from '../services/voice';
 import { ELLA_AVATAR } from '../assets/ellaAvatar';
 
@@ -261,44 +262,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <OptionRow label="Detalhe das respostas" value={settings.visual_responses} options={['Padrão', 'Conciso', 'Detalhado']} onChange={(v) => patch({ visual_responses: v })} />
           </section>
 
-          {/* Modelo */}
+          {/* Modo padrão (linguagem humana, sem nome de modelo/provedor) */}
           <section className="space-y-4">
-            <h3 className="text-sm font-semibold text-white">Modelo</h3>
+            <h3 className="text-sm font-semibold text-white">Modo padrão de resposta</h3>
             <div className="space-y-2">
-              {models.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => patch({ default_model: m.id })}
-                  className={`w-full text-left rounded-2xl border px-4 py-3 transition ${
-                    settings.default_model === m.id
-                      ? 'border-brand-500/50 bg-brand-500/10'
-                      : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span className="flex items-center justify-between text-sm font-medium text-white">
-                    {m.name}
-                    {settings.default_model === m.id && <Check className="w-4 h-4 text-brand-300" />}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-400">{m.provider} — {m.description}</span>
-                </button>
-              ))}
+              {ELLA_MODES.map((mode) => {
+                const isSelected =
+                  modeFromSettings(settings.default_model, settings.temperature, models) === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        default_model: modelIdForMode(mode, models),
+                        temperature: mode.temperature,
+                      })
+                    }
+                    className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                      isSelected
+                        ? 'border-brand-500/50 bg-brand-500/10'
+                        : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span className="flex items-center justify-between text-sm font-medium text-white">
+                      {mode.label}
+                      {isSelected && <Check className="h-4 w-4 text-brand-300" />}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-400">{mode.description}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <label className={labelCls} htmlFor="set-temp">
-                Criatividade (temperatura): {settings.temperature.toFixed(1)}
-              </label>
-              <input
-                id="set-temp"
-                type="range"
-                min={0}
-                max={1.5}
-                step={0.1}
-                value={settings.temperature}
-                onChange={(e) => patch({ temperature: Number(e.target.value) })}
-                className="w-full accent-brand-500"
-              />
-            </div>
+            <p className="text-xs leading-relaxed text-slate-500">
+              Você pode trocar o modo a qualquer momento no topo da conversa.
+            </p>
           </section>
 
           {/* Memória */}

@@ -2,12 +2,10 @@ import React, { useRef, useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
-  Sparkles,
   Menu,
   Copy,
   Check,
   Code2,
-  FileText,
   Lightbulb,
   GraduationCap,
   Paperclip,
@@ -19,10 +17,11 @@ import {
   BarChart3,
   ChevronDown,
 } from 'lucide-react';
-import { Message, AttachmentInfo, ModelInfo } from '../types';
+import { Message, AttachmentInfo } from '../types';
+import type { EllaModeId } from '../services/modes';
 import { ELLA_AVATAR } from '../assets/ellaAvatar';
 import { speak } from '../services/voice';
-import { ModelSelector } from './ModelSelector';
+import { ModeSelector } from './ModeSelector';
 
 interface CodeBlockProps {
   language: string;
@@ -148,13 +147,13 @@ interface ChatAreaProps {
   messages: Message[];
   streamingToken: string;
   isStreaming: boolean;
-  onQuickPrompt: (prompt: string) => void;
+  /** Sugestão tocada pré-preenche o composer, sem enviar. */
+  onSuggestion: (prompt: string) => void;
   onRegenerateLast?: () => void;
   activeProjectName?: string;
   onToggleSidebar?: () => void;
-  models?: ModelInfo[];
-  selectedModel?: string;
-  onSelectModel?: (id: string) => void;
+  selectedMode: EllaModeId;
+  onSelectMode: (mode: EllaModeId) => void;
   userName?: string;
   chatError?: string;
   onRetry?: () => void;
@@ -164,13 +163,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   messages,
   streamingToken,
   isStreaming,
-  onQuickPrompt,
+  onSuggestion,
   onRegenerateLast,
   activeProjectName,
   onToggleSidebar,
-  models,
-  selectedModel,
-  onSelectModel,
+  selectedMode,
+  onSelectMode,
   userName,
   chatError,
   onRetry,
@@ -294,17 +292,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <span className="font-semibold text-white tracking-tight text-sm">
               Ella Ribeiro
             </span>
-            <span className="text-white/20 hidden sm:inline">·</span>
-            <span className="text-xs text-slate-400 font-normal hidden sm:inline">Decode Analytics</span>
+            <span className="rounded-full bg-brand-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-300">
+              Grátis
+            </span>
           </div>
 
-          {models && models.length > 0 && onSelectModel && (
-            <ModelSelector
-              models={models}
-              selectedModel={selectedModel || models[0].id}
-              onSelectModel={onSelectModel}
-            />
-          )}
+          <ModeSelector selectedMode={selectedMode} onSelectMode={onSelectMode} />
 
           {activeProjectName && (
             <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.08] px-2.5 py-0.5 rounded-full font-medium">
@@ -319,7 +312,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="flex min-h-10 items-center gap-1.5 py-1 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-slate-300 hover:text-white transition"
+              className="flex min-h-11 items-center gap-1.5 py-1 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-slate-300 hover:text-white transition"
               title="Exportar conversa atual como arquivo Markdown (.md)"
               aria-label="Exportar conversa em Markdown"
             >
@@ -339,9 +332,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       >
         {messages.length === 0 && !streamingToken ? (
           <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center px-4">
-            {/* Ícone Minimalista Estilo Gemini Glow */}
+            {/* Avatar da Ella */}
             <div className="relative mb-6">
-              <div className="w-20 h-20 rounded-full border-2 border-brand-400/40 overflow-hidden shadow-xl shadow-indigo-950/40 bg-slate-900">
+              <div className="w-20 h-20 rounded-full border-2 border-brand-400/40 overflow-hidden shadow-xl shadow-teal-950/40 bg-slate-900">
                 <img
                   src={ELLA_AVATAR}
                   alt="Ella Ribeiro"
@@ -353,99 +346,83 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </div>
             </div>
 
-            <h2 className="text-3xl font-medium text-white tracking-tight">
-              {userName ? `Olá, ${userName.split(' ')[0]}!` : 'Olá! Eu sou Ella Ribeiro.'}
+            <h2 className="font-display text-3xl tracking-tight text-white sm:text-4xl">
+              {userName ? `Olá, ${userName.split(' ')[0]}.` : 'Olá! Eu sou a Ella Ribeiro.'}
             </h2>
-            <p className="text-base text-slate-400 font-normal mt-1.5">
+            <p className="mt-2 text-base font-normal text-slate-400">
               Como posso ajudar você hoje?
             </p>
 
-            {/* Cards de Sugestões Minimalistas estilo Gemini/GPT */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-8 w-full">
+            {/* Sugestões 2x2: pré-preenchem o composer, sem enviar */}
+            <div className="grid grid-cols-2 gap-2.5 mt-8 w-full text-left">
               <button
                 onClick={() =>
-                  onQuickPrompt(
+                  onSuggestion(
                     'Como estruturar uma consulta SQL analítica com window functions e agregações para identificar churn de clientes?'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
+                className="min-h-11 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-brand-400/40 text-left transition duration-150 group"
               >
                 <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
                   <BarChart3 className="w-4 h-4 text-emerald-300" />
                   Dados & Analytics
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-1">
+                <div className="text-xs leading-relaxed text-slate-400">
                   Modelagem SQL, métricas e análise preditiva.
                 </div>
               </button>
 
               <button
                 onClick={() =>
-                  onQuickPrompt(
+                  onSuggestion(
                     'Como implementar uma arquitetura modular concorrente em Rust com Axum e Tokio?'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
+                className="min-h-11 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-brand-400/40 text-left transition duration-150 group"
               >
                 <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
                   <Code2 className="w-4 h-4 text-brand-300" />
                   Programação & Arquitetura
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-1">
+                <div className="text-xs leading-relaxed text-slate-400">
                   Construir sistemas performáticos, APIs com Axum e Rust.
                 </div>
               </button>
 
               <button
                 onClick={() =>
-                  onQuickPrompt(
+                  onSuggestion(
                     'Vamos planejar o roadmap e a arquitetura de um novo produto digital.'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
+                className="min-h-11 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-brand-400/40 text-left transition duration-150 group"
               >
                 <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
-                  <Lightbulb className="w-4 h-4 text-indigo-300" />
+                  <Lightbulb className="w-4 h-4 text-brand-300" />
                   Projetos & Estratégia
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-1">
+                <div className="text-xs leading-relaxed text-slate-400">
                   Estruturar ideias, cronogramas e escopo de soluções.
                 </div>
               </button>
 
               <button
                 onClick={() =>
-                  onQuickPrompt(
+                  onSuggestion(
                     'Explique de forma intuitiva como funciona o algoritmo de atenção em Transformers.'
                   )
                 }
-                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
+                className="min-h-11 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-brand-400/40 text-left transition duration-150 group"
               >
                 <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
                   <GraduationCap className="w-4 h-4 text-sky-300" />
                   Tutoria & Aprendizado
                 </div>
-                <div className="text-xs text-slate-400 line-clamp-1">
+                <div className="text-xs leading-relaxed text-slate-400">
                   Explicar conceitos avançados com analogias claras.
                 </div>
               </button>
 
-              <button
-                onClick={() =>
-                  onQuickPrompt(
-                    'Vou anexar um documento ou código. Pode analisar pontos fortes e melhorias?'
-                  )
-                }
-                className="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.12] text-left transition duration-150 group"
-              >
-                <div className="flex items-center gap-2 text-slate-200 text-xs font-medium mb-1">
-                  <FileText className="w-4 h-4 text-teal-300" />
-                  Análise de Documentos
-                </div>
-                <div className="text-xs text-slate-400 line-clamp-1">
-                  Revise relatórios e especificações técnicas com rigor.
-                </div>
-              </button>
             </div>
           </div>
         ) : (
@@ -521,7 +498,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       <div className="flex items-center gap-1 mt-3 pt-2 text-slate-500">
                         <button
                           onClick={() => handleCopy(msg.content, index)}
-                          className="p-1.5 hover:text-slate-200 rounded-lg hover:bg-slate-800 transition"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
                           title="Copiar resposta"
                         >
                           {copiedIndex === index ? (
@@ -533,7 +510,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
                         <button
                           onClick={() => handleReadAloud(msg.content, index)}
-                          className={`p-1.5 rounded-lg transition ${
+                          className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
                             speakingIndex === index
                               ? 'text-brand-400 bg-brand-500/20 animate-pulse'
                               : 'hover:text-slate-200 hover:bg-slate-800'
@@ -560,7 +537,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                           <button
                             onClick={onRegenerateLast}
                             disabled={isStreaming}
-                            className="p-1.5 hover:text-slate-200 rounded-lg hover:bg-slate-800 transition text-slate-500 hover:text-white"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
                             title="Regenerar resposta"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />

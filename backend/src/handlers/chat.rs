@@ -59,6 +59,24 @@ fn validate_chat_payload(payload: &SendMessageRequest) -> Result<(), (StatusCode
     Ok(())
 }
 
+/// Instrução extra real de cada modo (além de modelo/temperatura do cliente).
+/// Modo desconhecido é erro honesto, nunca ignorado em silêncio.
+fn mode_instruction(mode: Option<&str>) -> Result<Option<&'static str>, (StatusCode, String)> {
+    match mode.map(str::trim).filter(|m| !m.is_empty()) {
+        None | Some("equilibrado") => Ok(None),
+        Some("rapido") => Ok(Some(
+            "Modo Rápido: responda de forma direta e enxuta, indo ao ponto sem rodeios. Só detalhe se a pessoa pedir.",
+        )),
+        Some("profundo") => Ok(Some(
+            "Modo Profundo: analise com profundidade antes de responder. Estruture o raciocínio, considere alternativas e riscos, mostre as contas ou evidências quando existirem e feche com uma recomendação clara. Não invente dados: se faltar informação, diga o que falta.",
+        )),
+        Some(_) => Err((
+            StatusCode::BAD_REQUEST,
+            "Modo de resposta inválido. Escolha Rápido, Equilibrado ou Profundo.".to_string(),
+        )),
+    }
+}
+
 struct PreparedTurn {
     conversation_id: String,
     context: Vec<ChatMessage>,
@@ -245,7 +263,8 @@ async fn prepare_turn(
             .await;
     }
 
-    let context = state
+    let mode_note = mode_instruction(payload.mode.as_deref())?;
+    let mut context = state
         .orchestrator
         .assemble_context(
             &user.id,
@@ -257,6 +276,12 @@ async fn prepare_turn(
         )
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    if let Some(note) = mode_note {
+        if let Some(system) = context.first_mut() {
+            system.content.push_str("\n\n");
+            system.content.push_str(note);
+        }
+    }
 
     if persist_user_message {
         let att_json = payload
@@ -280,7 +305,10 @@ async fn prepare_turn(
         conversation_id: conversation.id,
         context,
         chain,
-        temperature: settings.temperature,
+        temperature: payload
+            .temperature
+            .map(|t| t.clamp(0.0, 1.5))
+            .unwrap_or(settings.temperature),
     })
 }
 
@@ -370,4 +398,19 @@ pub async fn chat_stream(
         }
     };
     Ok(Sse::new(output_stream).keep_alive(KeepAlive::default()))
+}
+
+
+#[cfg(test)]
+mod mode_tests {
+    use super::mode_instruction;
+
+    #[test]
+    fn modes_have_real_instructions_and_unknown_mode_fails() {
+        assert!(mode_instruction(None).unwrap().is_none());
+        assert!(mode_instruction(Some("equilibrado")).unwrap().is_none());
+        assert!(mode_instruction(Some("rapido")).unwrap().unwrap().contains("direta"));
+        assert!(mode_instruction(Some("profundo")).unwrap().unwrap().contains("profundidade"));
+        assert!(mode_instruction(Some("turbo")).is_err());
+    }
 }
