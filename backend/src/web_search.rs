@@ -248,6 +248,147 @@ fn percent_decode(value: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+
+/// Parse do Brave Search (`div.result-wrapper` com `a`, título em
+/// `.search-snippet-title`, URL real no `cite.snippet-url` — o href é um
+/// redirecionamento opaco `/go/v1/...` — e trecho em `.generic-snippet`).
+pub fn parse_brave(html: &str) -> Vec<WebSource> {
+    let mut sources = Vec::new();
+    for block in html.split("result-wrapper").skip(1) {
+        if sources.len() >= MAX_SOURCES {
+            break;
+        }
+        let Some(title_pos) = block.find("search-snippet-title") else { continue };
+        let title_tail = &block[title_pos..];
+        // title="..." no mesmo div; reserva: texto interno do div.
+        let title = attr_value(&title_tail[..title_tail.find('>').unwrap_or(title_tail.len())], "title")
+            .map(|v| decode_entities(&v))
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| {
+                let start = title_tail.find('>').map(|e| e + 1).unwrap_or(0);
+                let end = title_tail[start..].find("</div>").map(|e| start + e).unwrap_or(title_tail.len());
+                strip_tags(&title_tail[start..end])
+            });
+        if title.trim().is_empty() {
+            continue;
+        }
+        // URL real a partir do cite: "https://dominio › caminho › pagina".
+        let url = block
+            .find("snippet-url")
+            .and_then(|pos| {
+                let tail = &block[pos..];
+                let start = tail.find('>')? + 1;
+                let end = tail[start..].find("</cite>")? + start;
+                let raw = strip_tags(&tail[start..end]);
+                let cleaned: String = raw
+                    .replace('›', "/")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join("");
+                let cleaned = cleaned.replace("//", "/").replacen("https:/", "https://", 1).replacen("http:/", "http://", 1);
+                if cleaned.starts_with("http") {
+                    Some(cleaned)
+                } else if cleaned.contains('.') {
+                    Some(format!("https://{}", cleaned))
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_default();
+        if url.is_empty() {
+            continue;
+        }
+        let snippet = block
+            .find("generic-snippet")
+            .and_then(|pos| {
+                let tail = &block[pos..];
+                let start = tail.find('>')? + 1;
+                // trecho vai até o fechamento do bloco de conteúdo
+                let end = tail[start..]
+                    .find("</div>")
+                    .map(|e| start + e)
+                    .unwrap_or(tail.len());
+                Some(strip_tags(&tail[start..end]))
+            })
+            .unwrap_or_default();
+        sources.push(WebSource { title: title.trim().to_string(), url, snippet });
+    }
+    sources
+}
+
+/// Normaliza para comparação: minúsculas e sem acentos.
+fn normalize(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            let lower = c.to_lowercase().next().unwrap_or(c);
+            match lower {
+                'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+                'é' | 'è' | 'ê' | 'ë' => 'e',
+                'í' | 'ì' | 'î' | 'ï' => 'i',
+                'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+                'ú' | 'ù' | 'û' | 'ü' => 'u',
+                'ç' => 'c',
+                'ñ' => 'n',
+                other => other,
+            }
+        })
+        .collect()
+}
+
+const STOPWORDS: &[&str] = &[
+    "a", "o", "e", "de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas",
+    "um", "uma", "uns", "umas", "para", "por", "com", "sem", "que", "qual", "quais",
+    "como", "quando", "onde", "quem", "hoje", "agora", "me", "te", "se", "ao", "aos",
+    "as", "os", "é", "são", "foi", "ser", "está", "estao", "sobre", "entre", "mais",
+    "muito", "já", "também", "isso", "esse", "essa", "este", "esta", "seu", "sua",
+];
+
+/// Termos significativos da consulta (sem stopwords, normalizados).
+fn query_terms(query: &str) -> Vec<String> {
+    let mut terms: Vec<String> = Vec::new();
+    for word in normalize(query).split(|c: char| !c.is_alphanumeric()) {
+        if word.len() >= 3 && !STOPWORDS.contains(&word) && !terms.iter().any(|t| t == word) {
+            terms.push(word.to_string());
+        }
+    }
+    terms
+}
+
+/// Quantos termos da consulta aparecem em título+trecho+URL da fonte.
+fn relevance_score(source: &WebSource, terms: &[String]) -> usize {
+    let haystack = normalize(&format!("{} {} {}", source.title, source.snippet, source.url));
+    terms.iter().filter(|term| haystack.contains(term.as_str())).count()
+}
+
+/// Descarta fontes sem nenhum termo da consulta e ordena pelas mais
+/// relevantes. Consulta sem termos significativos mantém tudo.
+pub fn filter_relevant(sources: Vec<WebSource>, query: &str) -> Vec<WebSource> {
+    let terms = query_terms(query);
+    if terms.is_empty() {
+        return sources;
+    }
+    let mut scored: Vec<(usize, WebSource)> = sources
+        .into_iter()
+        .map(|s| (relevance_score(&s, &terms), s))
+        .filter(|(score, _)| *score > 0)
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0));
+    scored.into_iter().map(|(_, s)| s).take(MAX_SOURCES).collect()
+}
+
+/// Um conjunto de fontes é aceitável se tiver pelo menos 2 relevantes ou
+/// uma fonte forte (cobre 2+ termos, ou o único termo da consulta).
+fn acceptable(sources: &[WebSource], query: &str) -> bool {
+    if sources.len() >= 2 {
+        return true;
+    }
+    let terms = query_terms(query);
+    sources
+        .first()
+        .map(|s| relevance_score(s, &terms) >= terms.len().min(2).max(1))
+        .unwrap_or(false)
+}
+
 async fn fetch_html(url: &str) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(12))
@@ -272,33 +413,55 @@ async fn fetch_html(url: &str) -> Result<String, String> {
         .map_err(|_| "Não consegui ler o resultado da busca.".to_string())
 }
 
-/// Uma busca só: Bing primeiro, DuckDuckGo Lite como reserva.
+/// Uma busca efetiva por mensagem: Brave primeiro; DuckDuckGo Lite e Bing
+/// só entram se o anterior falhar ou só trouxer resultado irrelevante
+/// (motores degradam para IP de datacenter). Fonte sem nenhum termo da
+/// consulta nunca entra no contexto.
 pub async fn search(query: &str) -> Result<Vec<WebSource>, String> {
     let query: String = query.trim().chars().take(200).collect();
     if query.is_empty() {
         return Err("Escreva o que quer pesquisar.".to_string());
     }
     let encoded = url_encode(&query);
-    let bing_url = format!(
-        "https://www.bing.com/search?q={}&mkt=pt-BR&setlang=pt-BR&cc=BR",
-        encoded
-    );
-    if let Ok(html) = fetch_html(&bing_url).await {
-        let sources = parse_bing(&html);
-        if !sources.is_empty() {
-            return Ok(sources);
+    let engines: Vec<(String, fn(&str) -> Vec<WebSource>)> = vec![
+        (
+            format!(
+                "https://search.brave.com/search?q={}&source=web&country=BR&search_lang=pt",
+                encoded
+            ),
+            parse_brave,
+        ),
+        (
+            format!("https://lite.duckduckgo.com/lite/?q={}", encoded),
+            parse_duckduckgo_lite,
+        ),
+        (
+            format!(
+                "https://www.bing.com/search?q={}&mkt=pt-BR&setlang=pt-BR&cc=BR",
+                encoded
+            ),
+            parse_bing,
+        ),
+    ];
+    let mut best: Vec<WebSource> = Vec::new();
+    for (url, parser) in engines {
+        if let Ok(html) = fetch_html(&url).await {
+            let relevant = filter_relevant(parser(&html), &query);
+            if acceptable(&relevant, &query) {
+                return Ok(relevant);
+            }
+            if relevant.len() > best.len() {
+                best = relevant;
+            }
         }
     }
-    let ddg_url = format!("https://lite.duckduckgo.com/lite/?q={}", encoded);
-    let html = fetch_html(&ddg_url).await?;
-    let sources = parse_duckduckgo_lite(&html);
-    if sources.is_empty() {
-        return Err(
-            "A pesquisa não retornou resultados agora. Tente de novo em instantes ou reformule a pergunta."
-                .to_string(),
-        );
+    if !best.is_empty() {
+        return Ok(best);
     }
-    Ok(sources)
+    Err(
+        "A pesquisa não encontrou fontes relevantes para isso agora. Reformule a pergunta com outras palavras ou tente de novo em instantes."
+            .to_string(),
+    )
 }
 
 /// Bloco de fontes numeradas para o contexto, com instrução de citar.
@@ -346,9 +509,52 @@ mod tests {
         assert_eq!(sources[0].snippet, "Resumo aqui.");
     }
 
+
+    #[test]
+    fn parses_brave_results_with_real_url() {
+        let html = r#"<div class="result-wrapper svelte-x"><div class="result-content"><a href="/go/v1/opaco" class="l1"><cite class="snippet-url desktop-small-regular">https://economia.uol.com.br <span>› cotacoes › cambio</span></cite><div class="title search-snippet-title line-clamp-1" title="Dólar Comercial: Cotação de Hoje - UOL Economia">Dólar Comercial: Cotação de Hoje - UOL Economia</div></a><div class="generic-snippet"><div class="content"><span><strong>Dólar Comercial</strong>: acompanhe a cotação de hoje.</span></div></div></div></div>"#;
+        let sources = parse_brave(html);
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].title, "Dólar Comercial: Cotação de Hoje - UOL Economia");
+        assert_eq!(sources[0].url, "https://economia.uol.com.br/cotacoes/cambio");
+        assert!(sources[0].snippet.contains("cotação de hoje"));
+    }
+
+    #[test]
+    fn relevance_drops_unrelated_sources() {
+        let sources = vec![
+            WebSource { title: "Bebedouros industriais".into(), url: "https://exemplo.com/bebedouro".into(), snippet: "Água gelada para empresas.".into() },
+            WebSource { title: "Assinatura gov.br".into(), url: "https://gov.br/assinatura".into(), snippet: "Assine documentos digitais.".into() },
+            WebSource { title: "Dólar comercial hoje".into(), url: "https://exemplo.com/dolar".into(), snippet: "Cotação do dólar comercial.".into() },
+        ];
+        let kept = filter_relevant(sources, "cotação do dólar comercial hoje");
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].url, "https://exemplo.com/dolar");
+    }
+
+    #[test]
+    fn relevance_ignores_accents_and_case() {
+        let sources = vec![WebSource {
+            title: "COTACAO DO DOLAR".into(),
+            url: "https://exemplo.com".into(),
+            snippet: String::new(),
+        }];
+        assert_eq!(filter_relevant(sources, "cotação do dólar").len(), 1);
+    }
+
+    #[test]
+    fn acceptable_needs_two_or_one_strong() {
+        let weak = vec![WebSource { title: "Dólar".into(), url: "https://a.com".into(), snippet: String::new() }];
+        assert!(!acceptable(&weak, "cotação do dólar comercial"));
+        let strong = vec![WebSource { title: "Cotação do dólar comercial".into(), url: "https://a.com".into(), snippet: String::new() }];
+        assert!(acceptable(&strong, "cotação do dólar comercial"));
+        assert!(!acceptable(&[], "dólar"));
+    }
+
     #[test]
     fn empty_html_has_no_sources() {
         assert!(parse_bing("<html></html>").is_empty());
         assert!(parse_duckduckgo_lite("<html></html>").is_empty());
+        assert!(parse_brave("<html></html>").is_empty());
     }
 }
