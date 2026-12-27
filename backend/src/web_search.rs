@@ -316,6 +316,73 @@ pub fn parse_brave(html: &str) -> Vec<WebSource> {
     sources
 }
 
+/// Conteúdo de uma tag XML simples (`<tag>...</tag>` ou
+/// `<tag attr="...">...</tag>`), desembrulhando CDATA quando presente.
+fn xml_tag(block: &str, tag: &str) -> Option<String> {
+    let open = format!("<{}", tag);
+    let start = block.find(&open)? + open.len();
+    let tail = &block[start..];
+    // O próximo caractere precisa fechar o nome da tag (evita casar
+    // <title> com <titleExtra>).
+    if !tail.starts_with('>') && !tail.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let content_start = tail.find('>')? + 1;
+    let close = format!("</{}>", tag);
+    let content_end = tail[content_start..].find(&close)? + content_start;
+    let raw = tail[content_start..content_end].trim();
+    let raw = raw
+        .strip_prefix("<![CDATA[")
+        .and_then(|v| v.strip_suffix("]]>"))
+        .unwrap_or(raw);
+    Some(raw.trim().to_string())
+}
+
+/// Parse do RSS do Google Notícias (`item` com `title`, `link`, `pubDate`,
+/// `description` em HTML escapado e `source`). O link é o redirecionamento
+/// `news.google.com/rss/articles/...`, que abre a matéria; o título já traz
+/// o nome da fonte. A data entra no trecho para a Ella não tratar notícia
+/// antiga como de hoje.
+pub fn parse_google_news_rss(xml: &str) -> Vec<WebSource> {
+    let mut sources = Vec::new();
+    for block in xml.split("<item").skip(1) {
+        if sources.len() >= MAX_SOURCES {
+            break;
+        }
+        // Descarta o resto da tag de abertura (<item> ou <item ...>).
+        let Some(block_start) = block.find('>') else { continue };
+        let block = &block[block_start + 1..];
+        let Some(title) = xml_tag(block, "title").map(|v| strip_tags(&v)) else {
+            continue;
+        };
+        let Some(url) = xml_tag(block, "link").map(|v| decode_entities(&v)) else {
+            continue;
+        };
+        if title.is_empty() || !url.starts_with("http") {
+            continue;
+        }
+        // A description vem com o HTML escapado (&lt;a ...&gt;): decodifica
+        // primeiro, depois limpa as tags.
+        let mut snippet = xml_tag(block, "description")
+            .map(|v| strip_tags(&decode_entities(&v)))
+            .unwrap_or_default();
+        if snippet.is_empty() {
+            snippet = xml_tag(block, "source")
+                .map(|v| strip_tags(&v))
+                .unwrap_or_default();
+        }
+        if let Some(pub_date) = xml_tag(block, "pubDate").filter(|v| !v.is_empty()) {
+            if snippet.is_empty() {
+                snippet = pub_date;
+            } else {
+                snippet = format!("{} ({})", snippet, pub_date);
+            }
+        }
+        sources.push(WebSource { title, url, snippet });
+    }
+    sources
+}
+
 /// Normaliza para comparação: minúsculas e sem acentos.
 fn normalize(text: &str) -> String {
     text.chars()
@@ -413,10 +480,12 @@ async fn fetch_html(url: &str) -> Result<String, String> {
         .map_err(|_| "Não consegui ler o resultado da busca.".to_string())
 }
 
-/// Uma busca efetiva por mensagem: Brave primeiro; DuckDuckGo Lite e Bing
-/// só entram se o anterior falhar ou só trouxer resultado irrelevante
-/// (motores degradam para IP de datacenter). Fonte sem nenhum termo da
-/// consulta nunca entra no contexto.
+/// Uma busca efetiva por mensagem: Brave primeiro, depois Google Notícias
+/// (RSS), DuckDuckGo Lite e Bing — cada um só entra se o anterior falhar
+/// ou só trouxer resultado irrelevante (motores degradam para IP de
+/// datacenter; em produção o Brave/DDG/Bing já falharam juntos e o RSS de
+/// notícias respondeu). Fonte sem nenhum termo da consulta nunca entra no
+/// contexto.
 pub async fn search(query: &str) -> Result<Vec<WebSource>, String> {
     let query: String = query.trim().chars().take(200).collect();
     if query.is_empty() {
@@ -430,6 +499,13 @@ pub async fn search(query: &str) -> Result<Vec<WebSource>, String> {
                 encoded
             ),
             parse_brave,
+        ),
+        (
+            format!(
+                "https://news.google.com/rss/search?q={}&hl=pt-BR&gl=BR&ceid=BR:pt-419",
+                encoded
+            ),
+            parse_google_news_rss,
         ),
         (
             format!("https://lite.duckduckgo.com/lite/?q={}", encoded),
@@ -521,6 +597,27 @@ mod tests {
     }
 
     #[test]
+    fn parses_google_news_rss() {
+        // Estrutura real do feed: description com HTML escapado, source com
+        // atributo url, link de redirecionamento e pubDate RFC 822.
+        let xml = r##"<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>"cotação dólar comercial" - Google Notícias</title><link>https://news.google.com/search?q=x</link><item><title>Dólar Hoje: Cotação Comercial em Tempo Real - Avenue</title><link>https://news.google.com/rss/articles/CBMiExemplo?oc=5</link><guid isPermaLink="false">CBMiExemplo</guid><pubDate>Thu, 24 Dec 2026 14:08:38 GMT</pubDate><description>&lt;a href="https://news.google.com/rss/articles/CBMiExemplo?oc=5" target="_blank"&gt;Dólar Hoje: Cotação Comercial em Tempo Real&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Avenue&lt;/font&gt;</description><source url="https://avenue.us">Avenue</source></item><item><title><![CDATA[Dólar cai a R$ 5,65 & Bolsa sobe - UOL Economia]]></title><link>https://news.google.com/rss/articles/CBMiOutro?oc=5</link><pubDate>Fri, 25 Dec 2026 21:30:00 GMT</pubDate><description><![CDATA[<a href="https://news.google.com/rss/articles/CBMiOutro?oc=5">Dólar cai a R$ 5,65 &amp; Bolsa sobe</a>&nbsp;<font color="#6f6f6f">UOL Economia</font>]]></description><source url="https://economia.uol.com.br">UOL Economia</source></item></channel></rss>"##;
+        let sources = parse_google_news_rss(xml);
+        assert_eq!(sources.len(), 2);
+        assert_eq!(sources[0].title, "Dólar Hoje: Cotação Comercial em Tempo Real - Avenue");
+        assert_eq!(sources[0].url, "https://news.google.com/rss/articles/CBMiExemplo?oc=5");
+        assert_eq!(
+            sources[0].snippet,
+            "Dólar Hoje: Cotação Comercial em Tempo Real Avenue (Thu, 24 Dec 2026 14:08:38 GMT)"
+        );
+        assert_eq!(sources[1].title, "Dólar cai a R$ 5,65 & Bolsa sobe - UOL Economia");
+        assert!(sources[1].snippet.contains("UOL Economia"));
+        assert!(sources[1].snippet.contains("25 Dec 2026"));
+        // O filtro de relevância aceita o conjunto para a consulta real.
+        let kept = filter_relevant(sources, "Qual a cotação do dólar comercial hoje?");
+        assert_eq!(kept.len(), 2);
+    }
+
+    #[test]
     fn relevance_drops_unrelated_sources() {
         let sources = vec![
             WebSource { title: "Bebedouros industriais".into(), url: "https://exemplo.com/bebedouro".into(), snippet: "Água gelada para empresas.".into() },
@@ -556,5 +653,6 @@ mod tests {
         assert!(parse_bing("<html></html>").is_empty());
         assert!(parse_duckduckgo_lite("<html></html>").is_empty());
         assert!(parse_brave("<html></html>").is_empty());
+        assert!(parse_google_news_rss("<html></html>").is_empty());
     }
 }
