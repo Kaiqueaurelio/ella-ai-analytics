@@ -77,11 +77,16 @@ fn mode_instruction(mode: Option<&str>) -> Result<Option<&'static str>, (StatusC
     }
 }
 
+/// Limite real do plano Grátis; Pro (e dono) sem limite diário.
+pub const FREE_DAILY_MESSAGE_LIMIT: i64 = 50;
+
 struct PreparedTurn {
     conversation_id: String,
     context: Vec<ChatMessage>,
     chain: Vec<String>,
     temperature: f32,
+    /// True se esta mensagem consumiu o limite diário (para devolver em erro).
+    counted_against_limit: bool,
 }
 
 /// Valida posse, monta contexto e persiste a mensagem do usuário (exceto regenerar).
@@ -263,6 +268,18 @@ async fn prepare_turn(
     }
 
     let mode_note = mode_instruction(payload.mode.as_deref())?;
+
+    // Pesquisa web real (opt-in no composer): 1 busca, fontes numeradas.
+    // Falha de busca é erro honesto antes de salvar qualquer coisa.
+    let web_sources = if payload.web_search {
+        Some(
+            crate::web_search::search(&payload.content)
+                .await
+                .map_err(|e| (StatusCode::BAD_GATEWAY, e))?,
+        )
+    } else {
+        None
+    };
     // Moderação (registro) e montagem de contexto são independentes.
     let (_, context_res) = tokio::join!(
         async {
@@ -296,6 +313,34 @@ async fn prepare_turn(
             system.content.push_str(note);
         }
     }
+    if let Some(sources) = &web_sources {
+        if let Some(last_user) = context.iter_mut().rev().find(|m| m.role == "user") {
+            last_user
+                .content
+                .push_str(&crate::web_search::sources_context(sources));
+        }
+    }
+
+    // Limite diário do plano Grátis: só mensagem nova conta (regenerar e
+    // repetir tentativa não contam de novo). Pro/admin sem limite.
+    let mut counted_against_limit = false;
+    if persist_user_message && user.plan != "pro" && user.role != "admin" {
+        let remaining = state
+            .db
+            .consume_daily_message(&user.id, FREE_DAILY_MESSAGE_LIMIT)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if remaining.is_none() {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                format!(
+                    "Você atingiu o limite de {} mensagens de hoje do plano Grátis. O limite renova à meia-noite (horário de Brasília). O plano Pro, quando for lançado, não terá esse limite.",
+                    FREE_DAILY_MESSAGE_LIMIT
+                ),
+            ));
+        }
+        counted_against_limit = true;
+    }
 
     if persist_user_message {
         let att_json = payload
@@ -319,6 +364,7 @@ async fn prepare_turn(
         conversation_id: conversation.id,
         context,
         chain,
+        counted_against_limit,
         temperature: payload
             .temperature
             .map(|t| t.clamp(0.0, 1.5))
@@ -333,11 +379,19 @@ pub async fn chat_sync(
 ) -> Result<Json<SendMessageSyncResponse>, (StatusCode, String)> {
     let user = require_user(&state, &headers).await?;
     let turn = prepare_turn(&state, &user, &payload).await?;
-    let reply = state
+    let reply = match state
         .provider
         .chat_sync(&turn.chain, turn.context, turn.temperature)
         .await
-        .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+    {
+        Ok(reply) => reply,
+        Err(e) => {
+            if turn.counted_against_limit {
+                let _ = state.db.refund_daily_message(&user.id).await;
+            }
+            return Err((StatusCode::BAD_GATEWAY, e));
+        }
+    };
     let assistant_msg = state
         .db
         .add_message(&turn.conversation_id, "assistant", &reply, None)
@@ -376,6 +430,8 @@ pub async fn chat_stream(
 
     let db = state.db.clone();
     let conv_id = turn.conversation_id;
+    let counted_against_limit = turn.counted_against_limit;
+    let limit_user_id = user.id.clone();
     let output_stream = stream! {
         yield Ok(Event::default().data(
             serde_json::json!({"type": "start", "conversation_id": conv_id}).to_string(),
@@ -406,9 +462,15 @@ pub async fn chat_stream(
             yield Ok(Event::default().data(
                 serde_json::json!({"type": "done", "conversation_id": conv_id}).to_string(),
             ));
-        } else if !full.is_empty() {
-            // Resposta parcial real fica salva; o erro já foi avisado ao cliente.
-            let _ = db.add_message(&conv_id, "assistant", &full, None).await;
+        } else {
+            if counted_against_limit && full.is_empty() {
+                // Provedor falhou sem responder: devolve a mensagem do limite.
+                let _ = db.refund_daily_message(&limit_user_id).await;
+            }
+            if !full.is_empty() {
+                // Resposta parcial real fica salva; o erro já foi avisado.
+                let _ = db.add_message(&conv_id, "assistant", &full, None).await;
+            }
         }
     };
     Ok(Sse::new(output_stream).keep_alive(KeepAlive::default()))

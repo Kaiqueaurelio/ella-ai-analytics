@@ -20,14 +20,14 @@ export const ELLA_MODES: EllaMode[] = [
   {
     id: 'rapido',
     label: 'Rápido',
-    description: 'Respostas diretas para o dia a dia, sem rodeio.',
+    description: 'O padrão da Ella: respostas diretas e rápidas para o dia a dia.',
     modelRole: 'fast',
     temperature: 0.4,
   },
   {
     id: 'equilibrado',
     label: 'Equilibrado',
-    description: 'O padrão da Ella: clareza, contexto e bom senso.',
+    description: 'Clareza, contexto e bom senso para assuntos com mais nuance.',
     modelRole: 'primary',
     temperature: 0.7,
   },
@@ -40,14 +40,14 @@ export const ELLA_MODES: EllaMode[] = [
   },
 ];
 
-export const DEFAULT_MODE: EllaModeId = 'equilibrado';
+export const DEFAULT_MODE: EllaModeId = 'rapido';
 
 export function isEllaModeId(value: string | null | undefined): value is EllaModeId {
   return value === 'rapido' || value === 'equilibrado' || value === 'profundo';
 }
 
 export function getMode(id: EllaModeId): EllaMode {
-  return ELLA_MODES.find((m) => m.id === id) || ELLA_MODES[1];
+  return ELLA_MODES.find((m) => m.id === id) || ELLA_MODES[0];
 }
 
 /** Resolve o ID interno do modelo para o modo, a partir da lista do servidor. */

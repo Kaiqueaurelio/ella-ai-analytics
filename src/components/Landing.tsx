@@ -80,15 +80,15 @@ const FEATURES = [
   },
   {
     icon: FileText,
-    title: 'Arquivos de texto no chat',
-    text: 'Anexe documentos e código em texto e a Ella lê o conteúdo na conversa. O que ela ainda não lê, ela avisa com clareza.',
+    title: 'PDF e arquivos no chat',
+    text: 'Anexe PDF com texto, documentos e código e a Ella lê o conteúdo na conversa. PDF escaneado e imagem ela avisa que não leu, sem inventar.',
   },
 ];
 
 const FAQ = [
   {
     q: 'A Ella é gratuita?',
-    a: 'Sim. Hoje o acesso é gratuito, com login pelo Google. Se um plano pago existir um dia, ele será anunciado aqui com preço e condições claras — sem cobrança surpresa.',
+    a: 'Sim: o plano Grátis inclui 50 mensagens por dia, com login pelo Google. O plano Pro (sem esse limite) ainda não está à venda; quando existir, terá preço e condições claros aqui — sem cobrança surpresa.',
   },
   {
     q: 'Por que preciso entrar com o Google?',
@@ -100,7 +100,7 @@ const FAQ = [
   },
   {
     q: 'A Ella lê PDF e imagens?',
-    a: 'Ainda não. Hoje ela lê arquivos de texto e código anexados. Se você anexar PDF ou imagem, ela avisa que o conteúdo não foi lido em vez de inventar uma análise.',
+    a: 'PDF com texto selecionável, sim — ela extrai e usa o conteúdo na conversa. PDF escaneado (só imagem) e imagens anexadas ela ainda não lê, e avisa isso em vez de inventar uma análise.',
   },
   {
     q: 'Quem criou a Ella Ribeiro?',
@@ -311,7 +311,7 @@ export const Landing: React.FC<LandingProps> = ({ onAsk, onLogin, onOpenLegal, l
                     <p className="text-sm font-semibold text-white">{mode.label}</p>
                     <p className="mt-0.5 text-sm leading-relaxed text-slate-400">{mode.description}</p>
                   </div>
-                  {mode.id === 'equilibrado' && (
+                  {mode.id === 'rapido' && (
                     <span className="shrink-0 rounded-full bg-brand-500/15 px-2.5 py-1 text-[11px] font-semibold text-brand-300">
                       Padrão
                     </span>
@@ -330,9 +330,9 @@ export const Landing: React.FC<LandingProps> = ({ onAsk, onLogin, onOpenLegal, l
               <p className="text-sm font-semibold text-white">Grátis</p>
               <p className="mt-2 font-display text-4xl text-white">R$ 0</p>
               <ul className="mt-4 space-y-2 text-sm leading-relaxed text-slate-300">
-                <li>Conversas ilimitadas no seu ritmo, com os três modos</li>
+                <li>50 mensagens por dia, com os três modos de resposta</li>
                 <li>Histórico, memória e projetos na sua conta</li>
-                <li>Voz, ditado e arquivos de texto no chat</li>
+                <li>Voz, ditado, PDF e pesquisa na web com fontes</li>
               </ul>
               <button
                 type="button"
@@ -345,11 +345,13 @@ export const Landing: React.FC<LandingProps> = ({ onAsk, onLogin, onOpenLegal, l
             <article className="rounded-3xl border border-white/[0.07] bg-white/[0.025] p-6">
               <p className="text-sm font-semibold text-white">Pro</p>
               <p className="mt-2 font-display text-4xl text-slate-400">Em breve</p>
+              <ul className="mt-4 space-y-2 text-sm leading-relaxed text-slate-300">
+                <li>Mensagens sem o limite diário do plano Grátis</li>
+                <li>Todos os modos, PDF, voz e pesquisa na web com fontes</li>
+              </ul>
               <p className="mt-4 text-sm leading-relaxed text-slate-400">
-                Ainda estamos desenhando o plano Pro. Ele não está à venda, não
-                tem preço definido e nada aqui dentro está bloqueado esperando
-                pagamento. Quando existir, você verá preço e condições antes de
-                qualquer cobrança.
+                O Pro ainda não está à venda e não tem preço definido. Quando
+                existir, você verá preço e condições antes de qualquer cobrança.
               </p>
             </article>
           </div>

@@ -116,8 +116,8 @@ export const DEFAULT_MODELS: ModelInfo[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   user_name: '',
-  default_model: DEFAULT_MODELS[0].id,
-  temperature: 0.7,
+  default_model: DEFAULT_MODELS[1].id,
+  temperature: 0.4,
   custom_instructions: '',
   theme: 'dark',
   memory_enabled: true,
@@ -171,6 +171,8 @@ export const api = {
   // Administração
   listAuditLogs: () => request<AuditLog[]>('/admin/audit-logs'),
   listAllUsers: () => request<User[]>('/admin/users'),
+  setUserPlan: (id: string, plan: 'free' | 'pro') =>
+    request<User>(`/admin/users/${id}/plan`, jsonInit('PATCH', { plan })),
   updateAuditStatus: (id: string, status: string) =>
     request<void>(`/admin/audit-logs/${id}/status`, jsonInit('PATCH', { status })),
   assessPolicyViolation: (params: {
@@ -215,6 +217,7 @@ export const api = {
       client_turn_id?: string;
       mode?: string;
       temperature?: number;
+      web_search?: boolean;
     },
     onToken: (token: string) => void,
     onError: (err: string, conversationId?: string) => void,
@@ -242,6 +245,7 @@ export const api = {
             client_turn_id: params.client_turn_id || null,
             mode: params.mode || null,
             temperature: params.temperature ?? null,
+            web_search: params.web_search || false,
           }),
           signal: controller.signal,
         });

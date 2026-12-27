@@ -105,6 +105,12 @@ const SCHEMA: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_memories_user ON memories(user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id, updated_at DESC)",
+    r#"CREATE TABLE IF NOT EXISTS usage_daily (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        message_count INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, day)
+    )"#,
 ];
 
 impl Database {
@@ -370,6 +376,69 @@ impl Database {
         sqlx::query_as::<_, User>("SELECT id, email, name, avatar_url, provider, provider_id, role, plan, created_at FROM users ORDER BY created_at DESC")
             .fetch_all(&self.pool)
             .await
+    }
+
+    /// Alterna o plano de um usuário (admin). Retorna o usuário atualizado.
+    pub async fn set_user_plan(
+        &self,
+        user_id: &str,
+        plan: &str,
+    ) -> Result<Option<User>, sqlx::Error> {
+        sqlx::query_as::<_, User>(
+            "UPDATE users SET plan = $1 WHERE id = $2 RETURNING id, email, name, avatar_url, provider, provider_id, role, plan, created_at",
+        )
+        .bind(plan)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    pub async fn get_user_by_id(&self, user_id: &str) -> Result<Option<User>, sqlx::Error> {
+        sqlx::query_as::<_, User>(
+            "SELECT id, email, name, avatar_url, provider, provider_id, role, plan, created_at FROM users WHERE id = $1",
+        )
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    /// Consome 1 mensagem do limite diário (dia em America/Sao_Paulo, UTC-3).
+    /// Retorna Some(restantes) se coube, None se estourou o limite.
+    pub async fn consume_daily_message(
+        &self,
+        user_id: &str,
+        limit: i64,
+    ) -> Result<Option<i64>, sqlx::Error> {
+        let day = (chrono::Utc::now() - chrono::Duration::hours(3))
+            .format("%Y-%m-%d")
+            .to_string();
+        let count: Option<i64> = sqlx::query_scalar(
+            "INSERT INTO usage_daily (user_id, day, message_count) VALUES ($1, $2, 1) \
+             ON CONFLICT (user_id, day) DO UPDATE SET message_count = usage_daily.message_count + 1 \
+             WHERE usage_daily.message_count < $3 \
+             RETURNING message_count",
+        )
+        .bind(user_id)
+        .bind(&day)
+        .bind(limit)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(count.map(|c| (limit - c).max(0)))
+    }
+
+    /// Devolve 1 mensagem ao limite (ex.: provedor falhou depois de contar).
+    pub async fn refund_daily_message(&self, user_id: &str) -> Result<(), sqlx::Error> {
+        let day = (chrono::Utc::now() - chrono::Duration::hours(3))
+            .format("%Y-%m-%d")
+            .to_string();
+        sqlx::query(
+            "UPDATE usage_daily SET message_count = GREATEST(message_count - 1, 0) WHERE user_id = $1 AND day = $2",
+        )
+        .bind(user_id)
+        .bind(day)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn update_audit_status(&self, log_id: &str, status: &str) -> Result<(), sqlx::Error> {

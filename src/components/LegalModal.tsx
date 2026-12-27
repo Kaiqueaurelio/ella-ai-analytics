@@ -299,10 +299,12 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <section className="space-y-2">
                 <h3 className="text-base font-semibold text-white">1. Gratuidade Integral e Ausência de Taxas Ocultas</h3>
                 <p className="text-xs text-slate-300">
-                  O aplicativo da Ella Ribeiro é <strong>100% gratuito, aberto e sem planos ocultos</strong>.
+                  O plano Grátis da Ella Ribeiro é <strong>gratuito e sem planos ocultos</strong>, com limite de
+                  50 mensagens por dia por conta, renovado à meia-noite (horário de Brasília).
                   Não exigimos cadastro de cartão de crédito para utilização, não aplicamos assinaturas forçadas,
-                  nem cobranças retroativas. Quaisquer serviços adicionais que venham a ser oferecidos no futuro pela
-                  Decode Analytics serão apresentados com clareza cristalina e adesão estritamente opcional.
+                  nem cobranças retroativas. O plano Pro, sem o limite diário, ainda não está à venda; quando for
+                  oferecido pela Decode Analytics, será apresentado com preço e condições claras e adesão
+                  estritamente opcional.
                 </p>
               </section>
 

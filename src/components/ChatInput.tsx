@@ -7,6 +7,7 @@ import {
   MicOff,
   AudioLines,
   Paperclip,
+  Globe,
   Plus,
   Square,
   X,
@@ -16,7 +17,7 @@ import { AttachmentInfo } from '../types';
 import { api } from '../services/api';
 
 interface ChatInputProps {
-  onSendMessage: (content: string, attachments: AttachmentInfo[]) => void;
+  onSendMessage: (content: string, attachments: AttachmentInfo[], webSearch?: boolean) => void;
   isStreaming: boolean;
   onStopStreaming: () => void;
   placeholder?: string;
@@ -50,6 +51,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [error, setError] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const [webSearch, setWebSearch] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -155,7 +157,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       recognitionRef.current.stop();
       setIsListening(false);
     }
-    onSendMessage(content.trim(), attachments);
+    onSendMessage(content.trim(), attachments, webSearch);
     setContent('');
     setAttachments([]);
     if (textareaRef.current) {
@@ -227,7 +229,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <Paperclip className="w-3.5 h-3.5 text-brand-400" />
                 <span className="font-mono truncate max-w-xs">{att.filename}</span>
                 <span className="text-[10px] text-slate-500">
-                  ({(att.size_bytes / 1024).toFixed(1)} KB{att.extracted_text ? '' : ' · conteúdo não lido'})
+                  ({(att.size_bytes / 1024).toFixed(1)} KB{att.extracted_text ? ' · lido' : ' · conteúdo não lido'})
                 </span>
                 <button
                   onClick={() => handleRemoveAttachment(idx)}
@@ -236,6 +238,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+            ))}
+          </div>
+        )}
+
+        {attachments.some((a) => a.read_note) && (
+          <div className="mb-2 space-y-1">
+            {attachments.filter((a) => a.read_note).map((a, i) => (
+              <p key={i} className="text-xs text-amber-200 bg-amber-950/40 border border-amber-900/60 rounded-xl px-3 py-2">
+                {a.filename}: {a.read_note}
+              </p>
             ))}
           </div>
         )}
@@ -302,8 +314,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     {[
                       {
                         icon: Paperclip,
-                        title: 'Anexar arquivo de texto',
-                        desc: 'Documentos e código em texto a Ella lê na conversa.',
+                        title: 'Anexar arquivo (texto ou PDF)',
+                        desc: 'Texto, código e PDF com texto a Ella lê na conversa. Imagem ela ainda não lê.',
                         action: () => fileInputRef.current?.click(),
                         disabled: isUploading || isStreaming,
                       },
@@ -366,6 +378,21 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setWebSearch((v) => !v)}
+                aria-pressed={webSearch}
+                aria-label={webSearch ? 'Desativar pesquisa na web' : 'Ativar pesquisa na web'}
+                title={webSearch ? 'Pesquisa na web ativada: a Ella busca e cita fontes' : 'Pesquisar na web e citar fontes'}
+                className={`flex h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
+                  webSearch
+                    ? 'bg-brand-500/20 text-brand-300 border border-brand-500/40'
+                    : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
+                }`}
+              >
+                <Globe className="h-4 w-4" />
+                <span className="hidden sm:inline">Web</span>
+              </button>
               <button
                 type="button"
                 onClick={toggleListening}

@@ -69,6 +69,22 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
+  const [planBusyId, setPlanBusyId] = useState<string | null>(null);
+
+  const handleTogglePlan = async (user: UserModel) => {
+    const next = user.plan === 'pro' ? 'free' : 'pro';
+    setPlanBusyId(user.id);
+    setError('');
+    try {
+      const updated = await api.setUserPlan(user.id, next);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+    } catch (err: any) {
+      setError(err.message || 'Falha ao alterar o plano.');
+    } finally {
+      setPlanBusyId(null);
+    }
+  };
+
   const handleUpdateStatus = async (id: string, newStatus: 'reviewed' | 'dismissed') => {
     try {
       await api.updateAuditStatus(id, newStatus);
@@ -521,6 +537,18 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                       </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled={planBusyId === u.id}
+                    onClick={() => handleTogglePlan(u)}
+                    className="shrink-0 rounded-full border border-brand-500/40 bg-brand-500/10 px-3 py-1.5 text-[11px] font-semibold text-brand-300 transition hover:bg-brand-500/20 disabled:opacity-50"
+                  >
+                    {planBusyId === u.id
+                      ? 'Salvando…'
+                      : u.plan === 'pro'
+                        ? 'Voltar p/ Grátis'
+                        : 'Promover a Pro'}
+                  </button>
                 </div>
               ))}
             </div>

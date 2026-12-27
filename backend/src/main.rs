@@ -3,6 +3,7 @@ mod db;
 mod handlers;
 mod identity;
 mod models;
+mod web_search;
 
 use ai::orchestrator::AiOrchestrator;
 use ai::provider::NvidiaNimProvider;
@@ -94,6 +95,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/auth/config", get(handlers::auth::get_oauth_config))
         .route("/api/admin/audit-logs", get(handlers::auth::list_audit_logs))
         .route("/api/admin/users", get(handlers::auth::list_users))
+        .route(
+            "/api/admin/users/:id/plan",
+            patch(handlers::auth::update_user_plan),
+        )
         .route("/api/admin/audit-logs/:id/status", patch(handlers::auth::update_audit_status))
         .route("/api/admin/assess-policy", post(handlers::auth::assess_policy_violation))
         .route("/api/chat", post(handlers::chat::chat_stream))

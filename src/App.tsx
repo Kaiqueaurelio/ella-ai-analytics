@@ -233,6 +233,7 @@ export const App: React.FC = () => {
       regenerate = false,
       retry?: { conversationId: string; clientTurnId: string },
       userOverride?: User,
+      webSearch = false,
     ) => {
       if (!currentUser && !userOverride) {
         // Deslogado: guarda o texto e abre o login sem perder a pergunta.
@@ -284,6 +285,7 @@ export const App: React.FC = () => {
           content,
           model: modelIdForMode(getMode(selectedMode), models),
           mode: selectedMode,
+          web_search: webSearch,
           temperature: getMode(selectedMode).temperature,
           attachments: attachments.length ? attachments : undefined,
           project_id: activeProjectId || undefined,
@@ -521,7 +523,9 @@ export const App: React.FC = () => {
           onRetry={handleRetry}
         />
         <ChatInput
-          onSendMessage={(content, attachments) => handleSendMessage(content, attachments)}
+          onSendMessage={(content, attachments, webSearch) =>
+            handleSendMessage(content, attachments, false, undefined, undefined, webSearch)
+          }
           isStreaming={isStreaming}
           onStopStreaming={handleStopStreaming}
           onOpenVoiceMode={() => setIsVoiceOpen(true)}

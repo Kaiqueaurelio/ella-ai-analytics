@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ELLA_MODES, getMode, isEllaModeId, modeFromSettings, modelIdForMode } from './modes';
+import { DEFAULT_MODE, ELLA_MODES, getMode, isEllaModeId, modeFromSettings, modelIdForMode } from './modes';
 import { DEFAULT_MODELS } from './api';
 
 describe('modos da Ella', () => {
@@ -24,6 +24,11 @@ describe('modos da Ella', () => {
     expect(modeFromSettings(DEFAULT_MODELS[1].id, 0.4, DEFAULT_MODELS)).toBe('rapido');
     expect(modeFromSettings(DEFAULT_MODELS[0].id, 0.35, DEFAULT_MODELS)).toBe('profundo');
     expect(modeFromSettings(DEFAULT_MODELS[0].id, 0.7, DEFAULT_MODELS)).toBe('equilibrado');
+  });
+
+  it('padrão de novo usuário é o Rápido', () => {
+    expect(DEFAULT_MODE).toBe('rapido');
+    expect(getMode(DEFAULT_MODE).modelRole).toBe('fast');
   });
 
   it('valida IDs de modo', () => {

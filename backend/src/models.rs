@@ -97,6 +97,9 @@ pub struct AttachmentInfo {
     pub file_type: String,
     pub size_bytes: usize,
     pub extracted_text: Option<String>,
+    /// Aviso honesto quando o conteúdo não foi lido (PDF escaneado, imagem...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_note: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -127,6 +130,9 @@ pub struct SendMessageRequest {
     /// Modo de resposta em linguagem humana: "rapido" | "equilibrado" | "profundo".
     #[serde(default)]
     pub mode: Option<String>,
+    /// Quando true, busca na web (1 busca) e injeta fontes numeradas.
+    #[serde(default)]
+    pub web_search: bool,
     /// Temperatura do modo escolhido; o servidor limita ao intervalo seguro.
     #[serde(default)]
     pub temperature: Option<f32>,
@@ -191,8 +197,9 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             user_name: String::new(),
-            default_model: DEFAULT_MODEL.to_string(),
-            temperature: 0.7,
+            // Novo usuário começa no modo Rápido; quem já salvou modo mantém o seu.
+            default_model: FAST_MODEL.to_string(),
+            temperature: 0.4,
             custom_instructions: String::new(),
             theme: "dark".to_string(),
             memory_enabled: true,
@@ -216,7 +223,7 @@ impl AppSettings {
     pub fn sanitized(mut self) -> Self {
         self.temperature = self.temperature.clamp(0.0, 1.5);
         if self.default_model.trim().is_empty() {
-            self.default_model = DEFAULT_MODEL.to_string();
+            self.default_model = FAST_MODEL.to_string();
         }
         self.custom_instructions = self.custom_instructions.trim().chars().take(4000).collect();
         self.user_name = self.user_name.trim().chars().take(80).collect();

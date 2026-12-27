@@ -129,6 +129,15 @@ impl AiOrchestrator {
                 }
                 final_user_content.push_str("\n--- FIM DOS DOCUMENTOS ANEXADOS ---");
             }
+            // Anexo não lido: a Ella sabe o motivo e não inventa conteúdo.
+            for att in att_list.iter().filter(|a| a.extracted_text.is_none()) {
+                if let Some(note) = &att.read_note {
+                    final_user_content.push_str(&format!(
+                        "\n\n[Arquivo anexado não lido: {} — {} Não invente o conteúdo dele.]",
+                        att.filename, note
+                    ));
+                }
+            }
         }
 
         messages.push(ChatMessage {

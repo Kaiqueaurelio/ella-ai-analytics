@@ -48,6 +48,7 @@ export interface AttachmentInfo {
   file_type: string;
   size_bytes: number;
   extracted_text?: string;
+  read_note?: string;
 }
 
 export interface Message {

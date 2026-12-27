@@ -9,8 +9,28 @@
   "background_color": "#0d0f12",
   "theme_color": "#0d0f12",
   "icons": [
-    { "src": "/ella-avatar-humano-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/ella-avatar-humano-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/ella-avatar-humano-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/ella-avatar-humano-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ella-avatar-humano-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ella-avatar-humano-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "categories": [
+    "productivity",
+    "utilities"
   ]
 }

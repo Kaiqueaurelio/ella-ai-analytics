@@ -188,6 +188,45 @@ pub async fn list_users(
 }
 
 #[derive(Deserialize)]
+pub struct UpdateUserPlanRequest {
+    pub plan: String,
+}
+
+/// Admin promove/rebaixa o plano de um usuário. O dono (ADMIN_EMAILS)
+/// continua sempre Pro.
+pub async fn update_user_plan(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(payload): Json<UpdateUserPlanRequest>,
+) -> Result<Json<User>, (StatusCode, String)> {
+    require_admin(&state, &headers).await?;
+    let plan = payload.plan.trim().to_lowercase();
+    if plan != "free" && plan != "pro" {
+        return Err((StatusCode::BAD_REQUEST, "Plano inválido. Use free ou pro.".to_string()));
+    }
+    let target = state
+        .db
+        .get_user_by_id(&id)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or((StatusCode::NOT_FOUND, "Usuário não encontrado.".to_string()))?;
+    if plan == "free" && crate::db::is_admin_email(&target.email) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "O dono da plataforma continua sempre Pro.".to_string(),
+        ));
+    }
+    let updated = state
+        .db
+        .set_user_plan(&id, &plan)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or((StatusCode::NOT_FOUND, "Usuário não encontrado.".to_string()))?;
+    Ok(Json(updated))
+}
+
+#[derive(Deserialize)]
 pub struct UpdateAuditStatusRequest {
     pub status: String,
 }

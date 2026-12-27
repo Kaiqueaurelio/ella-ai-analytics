@@ -209,7 +209,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span className="font-semibold text-white">
                 {currentUser?.plan === 'pro' ? 'Pro' : 'Grátis'}
               </span>
+              {currentUser?.plan === 'pro'
+                ? ' — mensagens sem limite diário.'
+                : ' — 50 mensagens por dia, renova à meia-noite (Brasília).'}
             </p>
+            <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
+              <p className="text-xs font-semibold text-white">Instalar a Ella no iPhone</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-slate-400">
+                <li>Abra este site no Safari.</li>
+                <li>Toque em Compartilhar (quadrado com seta para cima).</li>
+                <li>Toque em “Adicionar à Tela de Início” e confirme.</li>
+              </ol>
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                Ela abre como app, com ícone próprio. Precisa de internet para conversar — não funciona offline.
+              </p>
+            </div>
           </section>
 
           {/* Personalização */}
