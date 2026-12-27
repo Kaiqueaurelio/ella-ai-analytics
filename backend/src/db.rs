@@ -34,6 +34,7 @@ const SCHEMA: &[&str] = &[
         provider TEXT NOT NULL,
         provider_id TEXT,
         role TEXT NOT NULL DEFAULT 'user',
+        plan TEXT NOT NULL DEFAULT 'free',
         created_at TEXT NOT NULL
     )"#,
     r#"CREATE TABLE IF NOT EXISTS sessions (
@@ -60,6 +61,7 @@ const SCHEMA: &[&str] = &[
         client_turn_id TEXT
     )"#,
     "ALTER TABLE messages ADD COLUMN IF NOT EXISTS client_turn_id TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free'",
     r#"CREATE TABLE IF NOT EXISTS memories (
         id TEXT PRIMARY KEY,
         user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
@@ -119,6 +121,19 @@ impl Database {
         for stmt in SCHEMA {
             sqlx::query(stmt).execute(&self.pool).await?;
         }
+        // O dono (ADMIN_EMAILS) tem plano Pro concedido; vale já na subida do
+        // servidor, sem exigir novo login de quem já tem sessão.
+        for email in std::env::var("ADMIN_EMAILS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|e| e.trim().to_lowercase())
+            .filter(|e| !e.is_empty())
+        {
+            sqlx::query("UPDATE users SET role = 'admin', plan = 'pro' WHERE lower(email) = $1")
+                .bind(email)
+                .execute(&self.pool)
+                .await?;
+        }
         Ok(())
     }
 
@@ -137,7 +152,8 @@ impl Database {
         provider: &str,
         provider_id: Option<&str>,
     ) -> Result<User, sqlx::Error> {
-        let role = if is_admin_email(email) { "admin" } else { "user" };
+        let is_admin = is_admin_email(email);
+        let role = if is_admin { "admin" } else { "user" };
 
         // Identidade estável pelo sub do provedor; e-mail como reserva.
         let existing = if let Some(pid) = provider_id {
@@ -162,8 +178,11 @@ impl Database {
         };
 
         if let Some(user) = existing {
+            // Admin (dono) sempre Pro; usuário comum mantém o plano que já
+            // tem no banco — login nunca rebaixa quem já é Pro.
+            let plan = if is_admin { "pro" } else { user.plan.as_str() };
             sqlx::query(
-                "UPDATE users SET email = $1, name = $2, avatar_url = COALESCE($3, avatar_url), provider = $4, provider_id = COALESCE($5, provider_id), role = $6 WHERE id = $7",
+                "UPDATE users SET email = $1, name = $2, avatar_url = COALESCE($3, avatar_url), provider = $4, provider_id = COALESCE($5, provider_id), role = $6, plan = $7 WHERE id = $8",
             )
             .bind(email)
             .bind(if name.trim().is_empty() { user.name.as_str() } else { name.trim() })
@@ -171,6 +190,7 @@ impl Database {
             .bind(provider)
             .bind(provider_id)
             .bind(role)
+            .bind(plan)
             .bind(&user.id)
             .execute(&self.pool)
             .await?;
@@ -180,10 +200,11 @@ impl Database {
                 .await;
         }
 
+        let plan = if is_admin { "pro" } else { "free" };
         let id = Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query(
-            "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, role, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            "INSERT INTO users (id, email, name, avatar_url, provider, provider_id, role, plan, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         )
         .bind(&id)
         .bind(email)
@@ -192,6 +213,7 @@ impl Database {
         .bind(provider)
         .bind(provider_id)
         .bind(role)
+        .bind(plan)
         .bind(&now)
         .execute(&self.pool)
         .await?;
@@ -204,6 +226,7 @@ impl Database {
             provider: provider.to_string(),
             provider_id: provider_id.map(|s| s.to_string()),
             role: role.to_string(),
+            plan: plan.to_string(),
             created_at: now,
         })
     }

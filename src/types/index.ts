@@ -5,6 +5,7 @@ export interface User {
   avatar_url?: string;
   provider: string;
   role: 'admin' | 'user';
+  plan: 'free' | 'pro';
   created_at: string;
 }
 

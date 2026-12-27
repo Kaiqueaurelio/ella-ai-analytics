@@ -191,12 +191,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <p className="text-sm font-semibold text-white truncate">{currentUser?.name}</p>
                 <p className="text-xs text-slate-400 truncate">{currentUser?.email}</p>
               </div>
-              {currentUser?.role === 'admin' && (
-                <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide bg-brand-500/20 text-brand-300 px-2 py-1 rounded-full">
-                  Admin
-                </span>
-              )}
+              <span className="ml-auto flex items-center gap-1.5">
+                {currentUser?.plan === 'pro' && (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide bg-brand-500/20 text-brand-300 px-2 py-1 rounded-full">
+                    Pro
+                  </span>
+                )}
+                {currentUser?.role === 'admin' && (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide bg-amber-500/20 text-amber-300 px-2 py-1 rounded-full">
+                    Admin
+                  </span>
+                )}
+              </span>
             </div>
+            <p className="mt-3 text-xs text-slate-400">
+              Plano atual:{' '}
+              <span className="font-semibold text-white">
+                {currentUser?.plan === 'pro' ? 'Pro' : 'Grátis'}
+              </span>
+            </p>
           </section>
 
           {/* Personalização */}

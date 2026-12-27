@@ -383,6 +383,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         ADMIN
                       </span>
                     )}
+                    {currentUser.plan === 'pro' && (
+                      <span className="text-[9px] bg-brand-500/20 text-brand-300 border border-brand-500/30 px-1 py-0.2 rounded font-bold">
+                        PRO
+                      </span>
+                    )}
                   </div>
                   <div className="text-[10px] text-slate-400 truncate">
                     {currentUser.email || 'kcaiqueo@gmail.com'}

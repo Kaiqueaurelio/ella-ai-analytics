@@ -12,6 +12,7 @@ pub struct User {
     pub provider: String,
     pub provider_id: Option<String>,
     pub role: String,
+    pub plan: String,
     pub created_at: String,
 }
 

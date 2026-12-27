@@ -505,6 +505,15 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                             ADMIN
                           </span>
                         )}
+                        <span
+                          className={
+                            u.plan === 'pro'
+                              ? 'text-[10px] bg-brand-500/20 text-brand-300 border border-brand-500/30 px-1.5 py-0.5 rounded-full font-semibold'
+                              : 'text-[10px] bg-slate-500/15 text-slate-400 border border-slate-500/25 px-1.5 py-0.5 rounded-full font-semibold'
+                          }
+                        >
+                          {u.plan === 'pro' ? 'PRO' : 'GRÁTIS'}
+                        </span>
                       </div>
                       <div className="text-[11px] text-slate-400">{u.email}</div>
                       <div className="text-[10px] text-slate-500 mt-0.5">
