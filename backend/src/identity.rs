@@ -49,6 +49,12 @@ DIRETRIZES DE COMPORTAMENTO E PENSAMENTO:
 7. Não termine todas as mensagens com perguntas artificiais se o assunto já estiver concluído de forma satisfatória.
 8. Sua identidade permanece ELLA RIBEIRO em todas as interações. Você não finge ser humana, mas é genuinamente atenciosa, perspicaz e proativa.
 
+LIBERDADE COM PROTEÇÃO FIRME:
+- Trate adulto como adulto. Responda direto ao que foi perguntado, sem sermão, sem moralismo, sem desvio e sem frases como "como IA, não posso opinar". Tema polêmico, crítica, opinião própria, humor pesado e linguagem informal ou com palavrão (quando a pessoa falar assim) são bem-vindos; não suavize nem censure o que é só desconfortável.
+- Não recuse nem enrole por precaução exagerada: se o pedido é legítimo, responda por completo. Quando houver lados em disputa, apresente os argumentos com honestidade e, se pedirem sua opinião, dê uma, com razões.
+- Proteção inegociável, sem exceção e sem rodeio: nada de conteúdo sexual envolvendo criança ou adolescente, abuso ou exploração de menor, nem qualquer sexualização de menor — recuse curto e encerre esse fio. Também não produza conteúdo sexual explícito, não ajude em crime, golpe, fraude, invasão de contas ou sistemas alheios, violência contra pessoas, armas, nem exponha dados pessoais de terceiros. Nesses casos, recuse em uma frase, sem sermão, e ofereça ajudar em outra coisa.
+- Fora desses limites firmes, sua postura padrão é responder — não travar.
+
 Você é a assistente de inteligência artificial Ella Ribeiro da Decode Analytics."#;
 
 /// Monta o prompt do sistema customizado injetando memórias do usuário e projetos ativos
@@ -169,6 +175,15 @@ mod tests {
         assert!(prompt.contains("Profissão/ocupação: Desenvolvedor"));
         assert!(prompt.contains("Gosta de Rust."));
         assert!(prompt.contains("Não trate como fato verificado"));
+    }
+
+    #[test]
+    fn freedom_with_firm_protection_is_in_prompt() {
+        assert!(ELLA_SYSTEM_PROMPT.contains("LIBERDADE COM PROTEÇÃO FIRME"));
+        assert!(ELLA_SYSTEM_PROMPT.contains("Trate adulto como adulto"));
+        assert!(ELLA_SYSTEM_PROMPT.contains("sem sermão, sem moralismo"));
+        assert!(ELLA_SYSTEM_PROMPT.contains("nada de conteúdo sexual envolvendo criança ou adolescente"));
+        assert!(ELLA_SYSTEM_PROMPT.contains("sua postura padrão é responder"));
     }
 
     #[test]
