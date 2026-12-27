@@ -1,6 +1,8 @@
 use crate::models::{AppSettings, AuditLog, Conversation, Memory, Message, Project, User};
 use sha2::{Digest, Sha256};
-use sqlx::{postgres::PgPoolOptions, Pool, Postgres};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{ConnectOptions, Pool, Postgres};
+use std::str::FromStr;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -107,10 +109,16 @@ const SCHEMA: &[&str] = &[
 
 impl Database {
     pub async fn new(database_url: &str) -> Result<Self, sqlx::Error> {
+        // Sem cache de statements: atrás do pooler do Neon, um plano cacheado
+        // de SELECT * quebra quando o schema muda (cached plan must not change
+        // result type) e derruba a autenticação.
+        let options = PgConnectOptions::from_str(database_url)?
+            .statement_cache_capacity(0)
+            .disable_statement_logging();
         let pool = PgPoolOptions::new()
             .max_connections(5)
             .acquire_timeout(Duration::from_secs(30))
-            .connect(database_url)
+            .connect_with(options)
             .await?;
         let db = Self { pool };
         db.init_schema().await?;
@@ -158,7 +166,7 @@ impl Database {
         // Identidade estável pelo sub do provedor; e-mail como reserva.
         let existing = if let Some(pid) = provider_id {
             sqlx::query_as::<_, User>(
-                "SELECT * FROM users WHERE provider = $1 AND provider_id = $2",
+                "SELECT id, email, name, avatar_url, provider, provider_id, role, plan, created_at FROM users WHERE provider = $1 AND provider_id = $2",
             )
             .bind(provider)
             .bind(pid)
@@ -170,7 +178,7 @@ impl Database {
         let existing = match existing {
             Some(u) => Some(u),
             None => {
-                sqlx::query_as::<_, User>("SELECT * FROM users WHERE email = $1")
+                sqlx::query_as::<_, User>("SELECT id, email, name, avatar_url, provider, provider_id, role, plan, created_at FROM users WHERE email = $1")
                     .bind(email)
                     .fetch_optional(&self.pool)
                     .await?
@@ -194,7 +202,7 @@ impl Database {
             .bind(&user.id)
             .execute(&self.pool)
             .await?;
-            return sqlx::query_as::<_, User>("SELECT * FROM users WHERE id = $1")
+            return sqlx::query_as::<_, User>("SELECT id, email, name, avatar_url, provider, provider_id, role, plan, created_at FROM users WHERE id = $1")
                 .bind(&user.id)
                 .fetch_one(&self.pool)
                 .await;
@@ -250,7 +258,7 @@ impl Database {
     pub async fn get_user_by_session(&self, token: &str) -> Result<Option<User>, sqlx::Error> {
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query_as::<_, User>(
-            r#"SELECT u.* FROM users u
+            r#"SELECT u.id, u.email, u.name, u.avatar_url, u.provider, u.provider_id, u.role, u.plan, u.created_at FROM users u
                INNER JOIN sessions s ON u.id = s.user_id
                WHERE s.token = $1 AND s.expires_at > $2"#,
         )
@@ -359,7 +367,7 @@ impl Database {
     }
 
     pub async fn list_all_users(&self) -> Result<Vec<User>, sqlx::Error> {
-        sqlx::query_as::<_, User>("SELECT * FROM users ORDER BY created_at DESC")
+        sqlx::query_as::<_, User>("SELECT id, email, name, avatar_url, provider, provider_id, role, plan, created_at FROM users ORDER BY created_at DESC")
             .fetch_all(&self.pool)
             .await
     }
