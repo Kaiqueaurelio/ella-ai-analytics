@@ -173,9 +173,9 @@ export const Landing: React.FC<LandingProps> = ({ onAsk, onLogin, onOpenLegal, l
       <main className="mx-auto w-full max-w-6xl px-4 sm:px-6">
         <section className="mx-auto max-w-3xl pb-14 pt-8 text-center sm:pt-16">
           <img
-            src={ELLA_AVATAR}
-            alt="Ella Ribeiro"
-            className="ella-aura mx-auto h-24 w-24 rounded-full border-2 border-brand-400/50 object-cover shadow-2xl sm:h-28 sm:w-28"
+            src="/ella-terno.webp"
+            alt="Ella Ribeiro, assistente de IA da Decode Analytics"
+            className="ella-aura mx-auto h-72 w-52 rounded-[2rem] border-2 border-brand-400/50 object-cover object-top shadow-2xl sm:h-96 sm:w-64"
           />
           <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.25em] text-brand-300">
             Assistente de IA da Decode Analytics
