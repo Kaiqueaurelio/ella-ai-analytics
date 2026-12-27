@@ -1,4 +1,4 @@
-name: CI - AI Engine & Backend
+name: CI
 
 on:
   push:
@@ -7,39 +7,27 @@ on:
     branches: [main]
 
 jobs:
-  python-ai-tests:
-    name: Python AI Engine Testes & Validação
+  frontend:
+    name: Frontend (typecheck, testes e build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Configurar Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.11'
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
 
-      - name: Instalar pacote Python e ferramentas
-        run: python -m pip install -e ".[dev]"
-        working-directory: ai-engine
-
-      - name: Verificar estilo Python
-        run: ruff check ella_engine tests
-        working-directory: ai-engine
-
-      - name: Executar testes unitários Python
-        run: python -m unittest discover -s tests
-        working-directory: ai-engine
-
-  rust-backend-check:
-    name: Rust Backend Compilação & Verificação
+  backend:
+    name: Backend Rust (testes)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Instalar Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Verificar Backend Rust
-        run: |
-          cd backend
-          cargo check
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - run: cargo test --manifest-path backend/Cargo.toml

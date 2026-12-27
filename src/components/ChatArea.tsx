@@ -12,12 +12,9 @@ import {
   GraduationCap,
   Paperclip,
   User,
-  ThumbsUp,
-  ThumbsDown,
   RotateCcw,
   Volume2,
   VolumeX,
-  Globe,
   Download,
   BarChart3,
   ChevronDown,
@@ -158,6 +155,9 @@ interface ChatAreaProps {
   models?: ModelInfo[];
   selectedModel?: string;
   onSelectModel?: (id: string) => void;
+  userName?: string;
+  chatError?: string;
+  onRetry?: () => void;
 }
 
 export const ChatArea: React.FC<ChatAreaProps> = ({
@@ -171,12 +171,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   models,
   selectedModel,
   onSelectModel,
+  userName,
+  chatError,
+  onRetry,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState<Record<number, 'up' | 'down' | undefined>>({});
+  const [voiceError, setVoiceError] = useState('');
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
     return () => {
@@ -187,8 +191,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   }, []);
 
   useEffect(() => {
-    if (scrollRef.current) {
+    // Só acompanha o fim se a pessoa já estava lá (ou acabou de enviar);
+    // reler o histórico durante o streaming não é interrompido.
+    const last = messages[messages.length - 1];
+    if (scrollRef.current && (stickToBottomRef.current || last?.role === 'user')) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      stickToBottomRef.current = true;
     }
   }, [messages, streamingToken]);
 
@@ -196,10 +204,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     if (!scrollRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
     const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+    stickToBottomRef.current = distanceFromBottom <= 120;
     setShowScrollBottom(distanceFromBottom > 120);
   };
 
   const scrollToBottom = () => {
+    stickToBottomRef.current = true;
     if (scrollRef.current) {
       scrollRef.current.scrollTo({
         top: scrollRef.current.scrollHeight,
@@ -214,13 +224,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
-  const handleFeedback = (index: number, type: 'up' | 'down') => {
-    setFeedback((prev) => ({
-      ...prev,
-      [index]: prev[index] === type ? undefined : type,
-    }));
-  };
-
   const stopSpeakRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopSpeakRef.current?.(), []);
 
@@ -232,7 +235,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     setSpeakingIndex(index);
     stopSpeakRef.current = speak(text, {
       onEnd: () => setSpeakingIndex((i) => (i === index ? null : i)),
-      onError: (e) => { setSpeakingIndex(null); alert(e.message); },
+      onError: (e) => { setSpeakingIndex(null); setVoiceError(e.message); },
     });
   };
 
@@ -305,7 +308,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
           {activeProjectName && (
             <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.08] px-2.5 py-0.5 rounded-full font-medium">
-              📁 {activeProjectName}
+              {activeProjectName}
             </span>
           )}
         </div>
@@ -316,7 +319,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-slate-300 hover:text-white transition"
+              className="flex min-h-10 items-center gap-1.5 py-1 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-slate-300 hover:text-white transition"
               title="Exportar conversa atual como arquivo Markdown (.md)"
               aria-label="Exportar conversa em Markdown"
             >
@@ -325,10 +328,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </button>
           )}
 
-          <div className="flex items-center gap-1.5 py-1 px-3 rounded-full bg-white/[0.04] border border-white/[0.08] text-xs text-slate-300">
-            <Sparkles className="w-3.5 h-3.5 text-brand-400" />
-            <span className="font-medium text-xs">Ella</span>
-          </div>
         </div>
       </header>
 
@@ -355,7 +354,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </div>
 
             <h2 className="text-3xl font-medium text-white tracking-tight">
-              Olá! Eu sou Ella Ribeiro.
+              {userName ? `Olá, ${userName.split(' ')[0]}!` : 'Olá! Eu sou Ella Ribeiro.'}
             </h2>
             <p className="text-base text-slate-400 font-normal mt-1.5">
               Como posso ajudar você hoje?
@@ -508,7 +507,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       </div>
                     )}
 
-                    <div className="prose prose-invert prose-sm max-w-none break-words">
+                    <div className="ella-markdown max-w-none break-words">
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={markdownComponents}
@@ -557,26 +556,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                           )}
                         </button>
 
-                        <button
-                          onClick={() => handleFeedback(index, 'up')}
-                          className={`p-1.5 rounded-lg hover:bg-slate-800 transition ${
-                            feedback[index] === 'up' ? 'text-brand-400' : 'hover:text-slate-200'
-                          }`}
-                          title="Boa resposta"
-                        >
-                          <ThumbsUp className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          onClick={() => handleFeedback(index, 'down')}
-                          className={`p-1.5 rounded-lg hover:bg-slate-800 transition ${
-                            feedback[index] === 'down' ? 'text-red-400' : 'hover:text-slate-200'
-                          }`}
-                          title="Resposta ruim"
-                        >
-                          <ThumbsDown className="w-3.5 h-3.5" />
-                        </button>
-
                         {onRegenerateLast && index === messages.length - 1 && (
                           <button
                             onClick={onRegenerateLast}
@@ -618,7 +597,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     <span>Ella Ribeiro</span>
                     <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-ping"></span>
                   </div>
-                  <div className="prose prose-invert prose-sm max-w-none break-words">
+                  <div className="ella-markdown max-w-none break-words">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       components={markdownComponents}
@@ -633,7 +612,20 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           </div>
         )}
 
-        {/* Botão Flutuante de Rolar para o Final (Estilo ChatGPT / Gemini) */}
+        {(chatError || voiceError) && (
+          <div className="max-w-3xl mx-auto mt-4" role="alert">
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-rose-900/60 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
+              <span className="flex-1 min-w-[200px]">{chatError || voiceError}</span>
+              {chatError && onRetry && (
+                <button type="button" onClick={onRetry} className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-slate-200 transition">
+                  Tentar de novo
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Botão Flutuante de Rolar para o Final */}
         {showScrollBottom && (
           <button
             type="button"

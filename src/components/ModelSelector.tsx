@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Cpu, Sparkles, Zap, Check } from 'lucide-react';
+import { ChevronDown, Sparkles, Check } from 'lucide-react';
 import { ModelInfo } from '../types';
 
 interface ModelSelectorProps {
@@ -33,7 +33,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 py-1 px-2.5 sm:px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/20 text-xs text-slate-200 transition shadow-sm"
+        className="flex min-h-10 items-center gap-1.5 py-1 px-2.5 sm:px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/20 text-xs text-slate-200 transition shadow-sm"
         title="Alterar modelo de inteligência"
       >
         <Sparkles className="w-3.5 h-3.5 text-brand-400" />
@@ -44,7 +44,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 sm:right-0 sm:left-auto mt-2 w-72 sm:w-80 rounded-2xl bg-[#141822] border border-white/10 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="absolute left-0 sm:right-0 sm:left-auto mt-2 w-72 max-w-[calc(100vw-2rem)] sm:w-80 rounded-2xl bg-[#141822] border border-white/10 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
           <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-white/[0.06] flex items-center justify-between">
             <span>Modelos de Inteligência</span>
             <span className="text-[10px] text-brand-400 font-mono">Decode Analytics</span>

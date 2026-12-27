@@ -1,104 +1,74 @@
-# Ella Ribeiro AI
+# Ella Ribeiro
 
-[![CI](https://github.com/Kaiqueaurelio/ella-ai-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaiqueaurelio/ella-ai-analytics/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-backend-000000?logo=rust&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-frontend-3178C6?logo=typescript&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
-
-Projeto experimental de assistente de IA com frontend web em TypeScript, backend em Rust e um serviço Python/FastAPI. O repositório organiza essas três partes e seus fluxos de CI.
-
-> **Estado atual:** o serviço Python ainda é uma demonstração determinística. Ele não chama um LLM, não executa RAG e não analisa imagens. As respostas da API identificam essas limitações em vez de simular resultados de um modelo.
+Assistente de inteligência artificial da **Decode Analytics**, criada por **Kaique Aurélio**.
+Conversa em streaming, histórico salvo na conta, memórias, projetos, anexos de texto,
+modo de voz e personalização — no estilo dos grandes assistentes, 100% gratuito.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    Web[Frontend web<br/>TypeScript] --> Rust[Backend<br/>Rust]
-    Rust -->|integração em evolução| AI[AI Engine API<br/>Python + FastAPI]
-    AI --> Demo[Processador demonstrativo]
-    CI[GitHub Actions] --> AI
-    CI --> Rust
+    Web[Frontend React + TypeScript<br/>Vercel] -->|HTTPS + SSE| API[Backend Rust Axum<br/>Render gratuito]
+    API --> DB[(Postgres<br/>Neon gratuito)]
+    API --> NV[NVIDIA NIM<br/>GLM-5.3-Flash + Nemotron Lightning]
+    Web -->|login| G[Google Identity Services]
+    API -->|valida id_token| G
 ```
 
-## Estrutura
+- **Frontend** (`src/`): React 19 + Vite + Tailwind, PWA instalável.
+- **Backend** (`backend/`): Rust/Axum, sessões próprias com token hasheado,
+  dados isolados por usuário, chat em streaming (SSE) com fallback de modelo,
+  voz real via NVIDIA Magpie (`/api/tts`), upload com extração de texto.
+- **Banco**: Postgres (Neon gratuito). O schema é criado na inicialização.
+- **IA**: somente NVIDIA, chave própria do app apenas no servidor.
+  Modelos trocáveis por env (`NVIDIA_MODEL_PRIMARY` / `NVIDIA_MODEL_FAST`);
+  se o primário for aposentado (404/410) ou limitar (429), o reserva assume.
+- **Login**: Google Identity Services no navegador; o backend valida o
+  `id_token` (audiência, emissor, expiração e e-mail verificado) e emite a sessão.
 
-```text
-.
-├── ai-engine/
-│   ├── ella_engine/       # API, processador e schemas Python
-│   ├── tests/             # Testes unitários do processador
-│   ├── pyproject.toml     # Pacote e ferramentas Python
-│   └── README.md          # Guia específico do motor
-├── backend/               # Serviço Rust
-├── src/                   # Aplicação web TypeScript
-├── supabase/              # Configuração e migrações do Supabase
-└── .github/workflows/     # CI Python e Rust
-```
+Nada simulado: se o servidor ou a IA falharem, o app mostra o erro e oferece
+tentar de novo — nunca uma resposta pronta fingindo ser a Ella.
 
-## Executar o motor Python
+## Rodar localmente
 
-Requisitos: Python 3.10 ou superior.
+Pré-requisitos: Node 22+, Rust estável e um Postgres acessível
+(um projeto gratuito no Neon serve para desenvolvimento).
 
 ```bash
-cd ai-engine
-python -m pip install -e ".[dev]"
-ruff check ella_engine tests
-python -m unittest discover -s tests
-uvicorn ella_engine.api:app --reload --host 127.0.0.1 --port 8000
-```
-
-A documentação interativa da API fica em http://127.0.0.1:8000/docs. O endpoint GET /health verifica se o serviço iniciou.
-
-### Rotas disponíveis
-
-| Método | Rota | Estado |
-| --- | --- | --- |
-| GET | /health | Health check |
-| POST | /v1/chat/completions | Retorna mensagem indicando modo demonstrativo |
-| POST | /v1/vision/analyze | Indica que a integração visual ainda não foi implementada |
-
-As respostas atuais não representam inferência real. Os campos de chat, visão e streaming são pontos de integração para trabalho futuro.
-
-### CORS
-
-Por padrão, a API aceita chamadas dos servidores locais Vite em localhost:5173 e 127.0.0.1:5173. Para permitir outros domínios, defina ELLA_ALLOWED_ORIGINS como uma lista separada por vírgulas. Não use curingas em produção.
-
-## Executar o backend Rust
-
-```bash
-cd backend
-cargo check
-cargo run
-```
-
-## Executar o frontend
-
-```bash
+cp .env.example .env          # ajuste VITE_API_BASE_URL e VITE_GOOGLE_CLIENT_ID
+# backend/.env com DATABASE_URL, NVIDIA_API_KEY, GOOGLE_CLIENT_ID, ADMIN_EMAILS
 npm install
-npm run dev
+./start.sh                    # backend :8080 + frontend :5173
 ```
 
-## CI
+Testes:
 
-O GitHub Actions valida o processador Python com os testes unitários e Ruff, além de compilar/verificar o backend Rust. O workflow roda em pushes e pull requests para main.
+```bash
+npm test                      # frontend
+cargo test --manifest-path backend/Cargo.toml
+```
 
-## Próximas etapas
+## Publicação (gratuita)
 
-- Integrar um provedor de modelo com configuração externa e tratamento de erros.
-- Implementar análise visual real ou remover a rota até existir um provedor.
-- Definir contrato e autenticação entre backend Rust e serviço Python.
-- Implementar limites de entrada e comportamento explícito para streaming.
-- Documentar segredos e configuração de produção sem armazenar credenciais no repositório.
+Veja [DEPLOY_BACKEND.md](DEPLOY_BACKEND.md): frontend na Vercel, backend no
+Render (plano free, via `render.yaml` + `backend/Dockerfile`) e banco no Neon.
+O plano gratuito do Render hiberna após ~15 min sem uso; a primeira abertura
+depois disso pode levar até um minuto — o app avisa enquanto acorda.
+
+## Variáveis de ambiente
+
+| Onde | Variável | Descrição |
+| --- | --- | --- |
+| Vercel | `VITE_API_BASE_URL` | Origem pública do backend |
+| Vercel | `VITE_GOOGLE_CLIENT_ID` | Client ID web do Google (público) |
+| Render | `DATABASE_URL` | Postgres (Neon, host pooled, `sslmode=require`) |
+| Render | `NVIDIA_API_KEY` | Chave NVIDIA própria deste app |
+| Render | `GOOGLE_CLIENT_ID` | Mesmo client ID, para validar o login |
+| Render | `ADMIN_EMAILS` | E-mails com acesso ao painel de auditoria |
+| Render | `CORS_ORIGINS` | Origens do frontend separadas por vírgula |
+
+Segredos nunca vão para o frontend nem para o repositório.
 
 ## Licença
 
-Distribuído sob a licença MIT. Consulte LICENSE.
-
-## Autoria
-
-Desenvolvido por [Kaique Aurélio](https://github.com/Kaiqueaurelio), na [Decode Analytics](https://github.com/Kaiqueaurelio).
-
-## Dependência de autenticação
-
-O fluxo de autenticação do frontend importa `@lovable.dev/cloud-auth-js` e também usa Supabase. Esse pacote é uma dependência ativa; removê-lo requer substituir e validar o fluxo de login antes de alterar a configuração.
+MIT. Desenvolvido por [Kaique Aurélio](https://github.com/Kaiqueaurelio) na Decode Analytics.

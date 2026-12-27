@@ -75,52 +75,13 @@ p code {
   animation: geminiGlow 6s ease-in-out infinite;
 }
 
-:root {
-  --settings-background: #000;
-  --settings-surface: #202022;
-  --settings-text: #f4f4f4;
-  --settings-muted: #95959b;
-  --settings-line: #38383b;
-  --settings-accent: #ce70ab;
-  --settings-active: #28ca55;
-}
-.ella-settings .settings-shell { background: var(--settings-background); color: var(--settings-text); }
-.ella-settings .settings-initials { position: absolute; pointer-events: none; font-size: 28px; }
-.ella-settings img { position: relative; z-index: 1; background: var(--settings-accent); }
-.ella-settings [class*="bg-[#1c1c1e]"] { background: var(--settings-surface); border: 0; border-radius: 24px; }
-.ella-settings [class*="bg-[#090b0e]"] { background: var(--settings-background); }
-.ella-settings [class*="bg-[#d946ef]"] { background: var(--settings-accent); }
-.ella-settings [class*="text-slate-400"], .ella-settings [class*="text-slate-500"] { color: var(--settings-muted); }
-.ella-settings [class*="text-xs"] { font-size: 16px; line-height: 1.5; }
-.ella-settings [class*="text-[11px]"], .ella-settings [class*="text-[10px]"] { font-size: 13px; line-height: 1.5; }
-.ella-settings [class*="text-sm"] { font-size: 18px; }
-.ella-settings [class*="p-3.5"] { padding: 18px; gap: 14px; min-height: 60px; }
-.ella-settings [class*="space-y-4"] > :not([hidden]) ~ :not([hidden]) { margin-top: 28px; }
-.ella-settings [class*="space-y-5"] > :not([hidden]) ~ :not([hidden]) { margin-top: 28px; }
-.ella-settings .divide-y > :not([hidden]) ~ :not([hidden]) { border-color: var(--settings-line); }
-.ella-settings select { color: var(--settings-muted); min-width: 0; }
-.ella-settings option { background: var(--settings-surface); color: var(--settings-text); }
-.ella-settings button:disabled { opacity: .45; cursor: not-allowed; }
-.ella-settings button, .ella-settings label { flex-shrink: 0; }
-.ella-settings input, .ella-settings textarea { min-width: 0; }
-.ella-settings [class*="justify-between"] > :first-child { min-width: 0; }
-.ella-settings .peer:checked ~ [class*="peer-checked:bg"] { background: var(--settings-active); }
-.account-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--settings-background); padding: 24px; }
-.account-dialog { position: relative; width: min(100%, 400px); color: var(--settings-text); display: flex; flex-direction: column; gap: 20px; }
-.account-dialog h2 { font-size: 26px; font-weight: 600; }
-.account-dialog p { color: var(--settings-muted); }
-.account-close { position: absolute; right: 0; top: 0; }
-.account-provider { background: var(--settings-surface); border: 1px solid var(--settings-line); padding: 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 @media (max-width: 767px) {
   .ella-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 70; width: min(86vw, 340px); max-width: 340px; height: 100dvh; padding-bottom: env(safe-area-inset-bottom); transform: translateX(-105%); transition: transform 220ms ease; box-shadow: 24px 0 60px rgba(0,0,0,.38); will-change: transform; }
   .ella-sidebar.is-open { transform: translateX(0); }
   .ella-sidebar-close, .ella-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; color: #c4b5fd; background: rgba(255,255,255,.06); }
   .ella-mobile-backdrop { position: fixed; inset: 0; z-index: 60; border: 0; background: rgba(0,0,0,.62); backdrop-filter: blur(2px); }
   .ella-chat-composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  .ella-chat-textarea { min-height: 112px; max-height: 38dvh; font-size: 17px; line-height: 1.55; touch-action: pan-y; }
-  .ella-settings .settings-shell { height: 100dvh; max-width: none; border: 0; }
-  .ella-settings .settings-shell > div > div:first-child { padding: 24px; min-height: 88px; border: 0; }
-  .ella-settings .overflow-y-auto { padding-left: 24px; padding-right: 24px; }
+  .ella-chat-textarea { min-height: 72px; max-height: 38dvh; font-size: 17px; line-height: 1.55; touch-action: pan-y; }
 }
 @media (min-width: 768px) {
   .ella-sidebar { position: relative; width: 18rem; transform: none; }
@@ -128,7 +89,7 @@ p code {
 }
 @media (max-width: 380px) {
   .ella-chat-composer { padding-left: 8px; padding-right: 8px; }
-  .ella-chat-textarea { font-size: 16px; min-height: 104px; }
+  .ella-chat-textarea { font-size: 16px; min-height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .gemini-aura { animation: none; } }
 
@@ -158,3 +119,33 @@ p code {
 .voice-btn--muted{background:#ce70ab;color:#000;border-color:#ce70ab}
 .voice-btn--close{background:#f4f4f4;color:#000}
 @media (prefers-reduced-motion:reduce){.voice-orb__layer,.voice-orb{animation:none!important}}
+
+/* Markdown das respostas (sem plugin de tipografia) */
+.ella-markdown { font-size: 0.925rem; line-height: 1.65; color: #e2e8f0; }
+.ella-markdown > *:first-child { margin-top: 0; }
+.ella-markdown > *:last-child { margin-bottom: 0; }
+.ella-markdown p { margin: 0.65em 0; }
+.ella-markdown h1, .ella-markdown h2, .ella-markdown h3, .ella-markdown h4 {
+  color: #fff; font-weight: 650; line-height: 1.3; margin: 1.1em 0 0.45em;
+}
+.ella-markdown h1 { font-size: 1.35rem; }
+.ella-markdown h2 { font-size: 1.18rem; }
+.ella-markdown h3 { font-size: 1.05rem; }
+.ella-markdown ul, .ella-markdown ol { margin: 0.65em 0; padding-left: 1.4em; }
+.ella-markdown ul { list-style: disc; }
+.ella-markdown ol { list-style: decimal; }
+.ella-markdown li { margin: 0.3em 0; }
+.ella-markdown li > ul, .ella-markdown li > ol { margin: 0.3em 0; }
+.ella-markdown blockquote {
+  border-left: 3px solid rgba(167, 139, 250, 0.55);
+  padding-left: 0.9em; margin: 0.8em 0; color: #cbd5e1;
+}
+.ella-markdown a { color: #c4b5fd; text-decoration: underline; text-underline-offset: 2px; }
+.ella-markdown strong { color: #fff; font-weight: 650; }
+.ella-markdown hr { border: 0; border-top: 1px solid rgba(255,255,255,0.12); margin: 1.2em 0; }
+.ella-markdown table { border-collapse: collapse; margin: 0.8em 0; font-size: 0.875rem; }
+.ella-markdown th, .ella-markdown td {
+  border: 1px solid rgba(255,255,255,0.12); padding: 0.45em 0.7em; text-align: left;
+}
+.ella-markdown th { background: rgba(255,255,255,0.05); color: #fff; }
+.ella-markdown img { max-width: 100%; border-radius: 0.75rem; }

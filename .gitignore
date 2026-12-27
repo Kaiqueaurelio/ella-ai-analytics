@@ -1,19 +1,11 @@
-/target
-**/*.rs.bk
-Cargo.lock
-.env
-*.db
-*.db-shm
-*.db-wal
 node_modules
 dist
+.env
+.env.*
+!.env.example
 .DS_Store
 target/
 **/target/
-
-# Python-generated files
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-.ruff_cache/
+*.db
+*.db-shm
+*.db-wal

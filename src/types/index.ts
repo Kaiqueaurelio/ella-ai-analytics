@@ -3,7 +3,7 @@ export interface User {
   email: string;
   name: string;
   avatar_url?: string;
-  provider: string; // 'google' | 'apple' | 'demo'
+  provider: string;
   role: 'admin' | 'user';
   created_at: string;
 }
@@ -28,7 +28,6 @@ export interface AuditLog {
 }
 
 export interface AssessPolicyRequest {
-  message_id?: string;
   log_id?: string;
   content: string;
   user_email?: string;
@@ -55,8 +54,9 @@ export interface Message {
   conversation_id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
-  attachments?: string; // JSON
+  attachments?: string;
   created_at: string;
+  client_turn_id?: string;
 }
 
 export interface Conversation {
@@ -116,35 +116,10 @@ export interface AppSettings {
   cordiality: string;
   visual_responses: string;
   code_review_mode: boolean;
-
-  // Campos específicos fiéis às telas oficiais
   nickname?: string;
   occupation?: string;
   about_you?: string;
-  phone_number?: string;
   voice_name?: string;
-  voice_model?: string;
-  voice_language?: string;
-  auto_start_voice?: boolean;
-  background_voice?: boolean;
-  home_screen?: string;
-  app_language?: string;
-  auto_spell_check?: boolean;
-  haptic_feedback?: boolean;
-  auto_model_switch?: boolean;
-  search_suggestions?: boolean;
-  trending_searches?: boolean;
-  auto_web_search?: boolean;
-  reduce_sensitive_content?: boolean;
-  dismiss_keyboard_on_send?: boolean;
-  show_context_window?: boolean;
-  continuation_behavior?: string;
-  wrap_code_diff?: boolean;
-  live_activities?: string;
-  personalized_ads?: boolean;
-  trust_contact_name?: string;
-  trust_contact_phone?: string;
-  notification_preferences?: Record<string, string>;
 }
 
 export interface CookiePreferences {
@@ -167,3 +142,9 @@ export interface UserConsentRecord {
   user_agent: string;
 }
 
+export interface HealthStatus {
+  status: string;
+  database: string;
+  ai_configured: boolean;
+  google_login_configured: boolean;
+}

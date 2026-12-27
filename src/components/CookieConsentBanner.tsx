@@ -66,25 +66,30 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
   return (
     <aside
       aria-label="Consentimento de cookies e privacidade LGPD"
-      className="fixed bottom-3 sm:bottom-5 left-3 sm:left-6 right-3 sm:right-6 max-w-4xl mx-auto z-[110] bg-[#121620]/95 backdrop-blur-xl border border-brand-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl shadow-black/60 text-slate-200 animate-in fade-in slide-in-from-bottom-3 duration-300"
+      className="fixed bottom-3 sm:bottom-5 left-3 sm:left-6 right-3 sm:right-6 max-w-4xl mx-auto z-[110] max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-[#121620]/95 backdrop-blur-xl border border-brand-500/30 rounded-2xl p-3 sm:p-5 shadow-2xl shadow-black/60 text-slate-200 animate-in fade-in slide-in-from-bottom-3 duration-300"
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 sm:gap-3">
         {/* Linha principal */}
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-brand-500/20 border border-brand-500/30 flex items-center justify-center text-brand-300 flex-shrink-0 mt-0.5">
+          <div className="hidden sm:flex w-10 h-10 rounded-xl bg-brand-500/20 border border-brand-500/30 items-center justify-center text-brand-300 flex-shrink-0 mt-0.5">
             <Cookie className="w-5 h-5" />
           </div>
 
           <div className="flex-1 text-xs leading-relaxed">
             <div className="flex items-center gap-2 mb-1">
               <span className="font-semibold text-white text-sm">Privacidade e Uso de Cookies (LGPD)</span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.2 rounded-full font-medium">
+              <span className="hidden sm:inline-flex text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.2 rounded-full font-medium">
                 Sem rastreadores pré-ativados
               </span>
             </div>
             <p className="text-slate-300">
-              Utilizamos cookies estritamente necessários para manter sua sessão segura e preferências operacionais.
-              Nenhum dado ou rastreador opcional é ativado antes da sua autorização expressa, em conformidade com a Lei Geral de Proteção de Dados (Lei 13.709/2018).
+              <span className="sm:hidden">
+                Só o necessário para sua sessão. Opcional, só com sua autorização (LGPD).
+              </span>
+              <span className="hidden sm:inline">
+                Utilizamos cookies estritamente necessários para manter sua sessão segura e preferências operacionais.
+                Nenhum dado ou rastreador opcional é ativado antes da sua autorização expressa, em conformidade com a Lei Geral de Proteção de Dados (Lei 13.709/2018).
+              </span>
             </p>
             <div className="mt-1 flex items-center gap-3">
               <button
@@ -176,11 +181,11 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
         )}
 
         {/* Botões de Ação */}
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-white/5">
+        <div className="grid grid-cols-3 items-center gap-2 pt-2 border-t border-white/5 sm:flex sm:flex-wrap sm:justify-end sm:pt-1">
           <button
             type="button"
             onClick={() => setShowPreferences((prev) => !prev)}
-            className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-xs font-medium transition flex items-center gap-1.5"
+            className="px-2 sm:px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-[11px] sm:text-xs font-medium transition flex items-center justify-center gap-1.5"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             {showPreferences ? 'Ocultar Opções' : 'Gerenciar Preferências'}
@@ -189,7 +194,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
           <button
             type="button"
             onClick={handleRejectNonEssential}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
+            className="px-2 sm:px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] sm:text-xs font-medium transition"
           >
             Recusar Não Essenciais
           </button>
@@ -197,7 +202,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
           <button
             type="button"
             onClick={handleAcceptAll}
-            className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition active:scale-[0.99] flex items-center gap-1.5"
+            className="px-2 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-[11px] sm:text-xs font-semibold transition active:scale-[0.99] flex items-center justify-center gap-1.5"
           >
             <Check className="w-3.5 h-3.5" />
             Aceitar Todos

@@ -33,6 +33,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [error, setError] = useState('');
 
   // Estados para Auditoria Assistida por IA (AI Gateway Assessor)
   const [evaluatingLogId, setEvaluatingLogId] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         prev.map((log) => (log.id === id ? { ...log, status: newStatus } : log))
       );
     } catch (err: any) {
-      alert(`Erro: ${err.message}`);
+      setError(err.message || 'Falha na operação.');
     }
   };
 
@@ -102,7 +103,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         )
       );
     } catch (err: any) {
-      alert(`Erro ao acionar AI Gateway: ${err.message}`);
+      setError(err.message || 'Falha na operação.');
     } finally {
       setEvaluatingLogId(null);
     }
@@ -123,7 +124,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       setCustomAssessmentResult(result);
       await loadData();
     } catch (err: any) {
-      alert(`Erro no AI Gateway: ${err.message}`);
+      setError(err.message || 'Falha na operação.');
     } finally {
       setIsAssessingCustom(false);
     }
@@ -146,6 +147,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+      {error && <p role="alert" className="fixed left-1/2 top-4 z-[130] -translate-x-1/2 rounded-xl border border-rose-900/60 bg-rose-950 px-4 py-2 text-xs text-rose-200 shadow-2xl">{error}</p>}
       <div className="bg-[#0e1322] border border-slate-700/80 rounded-3xl w-full max-w-5xl h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Topo do Painel de Administração */}

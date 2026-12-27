@@ -21,6 +21,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
   const [techStack, setTechStack] = useState('');
   const [state, setState] = useState('Em desenvolvimento');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
@@ -41,7 +42,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
       setTechStack('');
       onRefreshProjects();
     } catch (err: any) {
-      alert(`Erro ao criar projeto: ${err.message}`);
+      setError(err.message || 'Falha ao salvar. Tente de novo.');
     } finally {
       setIsSubmitting(false);
     }

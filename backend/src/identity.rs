@@ -72,6 +72,29 @@ pub fn build_system_prompt_with_context(
         if !s.memory_enabled {
             prompt.push_str("\n- Observação: A retenção de memória pessoal está desativada pelo usuário.");
         }
+
+        let mut profile: Vec<String> = Vec::new();
+        if !s.user_name.trim().is_empty() {
+            profile.push(format!("- Nome pelo qual quer ser chamado(a): {}", s.user_name.trim()));
+        }
+        if let Some(nickname) = s.nickname.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            profile.push(format!("- Apelido: {nickname}"));
+        }
+        if let Some(occupation) = s.occupation.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            profile.push(format!("- Profissão/ocupação: {occupation}"));
+        }
+        if let Some(about) = s.about_you.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            profile.push(format!("- Sobre a pessoa, nas palavras dela: {about}"));
+        }
+        if !profile.is_empty() {
+            prompt.push_str(
+                "\n\nPERFIL INFORMADO PELA PRÓPRIA PESSOA NAS CONFIGURAÇÕES:\n",
+            );
+            prompt.push_str(&profile.join("\n"));
+            prompt.push_str(
+                "\nUse só quando for relevante. Não trate como fato verificado nem complete lacunas inventando detalhes.",
+            );
+        }
     }
 
     if let Some(instructions) = user_custom_instructions {
@@ -129,6 +152,23 @@ mod tests {
     fn memory_is_context_not_infallible_truth() {
         assert!(ELLA_SYSTEM_PROMPT.contains("memórias como contexto auxiliar, não como verdade infalível"));
         assert!(ELLA_SYSTEM_PROMPT.contains("diferencie fatos confirmados, informações fornecidas pelo usuário, hipóteses e inferências"));
+    }
+
+    #[test]
+    fn profile_from_settings_enters_context_without_inventing() {
+        let settings = crate::models::AppSettings {
+            user_name: "Kaique".to_string(),
+            nickname: Some("Kai".to_string()),
+            occupation: Some("Desenvolvedor".to_string()),
+            about_you: Some("Gosta de Rust.".to_string()),
+            ..Default::default()
+        };
+        let prompt = build_system_prompt_with_context(&[], None, None, Some(&settings));
+        assert!(prompt.contains("PERFIL INFORMADO PELA PRÓPRIA PESSOA"));
+        assert!(prompt.contains("Apelido: Kai"));
+        assert!(prompt.contains("Profissão/ocupação: Desenvolvedor"));
+        assert!(prompt.contains("Gosta de Rust."));
+        assert!(prompt.contains("Não trate como fato verificado"));
     }
 
     #[test]

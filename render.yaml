@@ -1,21 +1,32 @@
+# Ella Ribeiro — backend Rust no plano GRATUITO do Render.
+# Sem disco persistente (pago): os dados vivem no Postgres gratuito (Neon).
+# O serviço hiberna após ~15 min sem uso e acorda no próximo acesso (~1 min).
 services:
   - type: web
     name: ella-ribeiro-api
-    runtime: rust
-    rootDir: backend
-    buildCommand: cargo build --release
-    startCommand: ./target/release/ella-ribeiro-backend
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
-        value: "sqlite:/var/data/ella_ribeiro.db?mode=rwc"
+        sync: false
       - key: NVIDIA_API_KEY
         sync: false
       - key: NVIDIA_BASE_URL
         value: "https://integrate.api.nvidia.com/v1"
-    disk:
-      name: ella-ribeiro-data
-      mountPath: /var/data
-      sizeGB: 1
+      - key: NVIDIA_MODEL_PRIMARY
+        value: "z-ai/glm-5.3-flash"
+      - key: NVIDIA_MODEL_FAST
+        value: "nvidia/nemotron-3.5-lightning-30b-a3b"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

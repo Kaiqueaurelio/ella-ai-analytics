@@ -1,44 +1,58 @@
+use crate::handlers::auth::require_user;
+use crate::handlers::chat::AppState;
 use crate::models::AttachmentInfo;
 use axum::{
-    extract::Multipart,
-    http::StatusCode,
+    extract::{Multipart, State},
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use std::path::Path;
 
-const MAX_FILE_SIZE_BYTES: usize = 15 * 1024 * 1024; // 15 MB por arquivo
-const MAX_EXTRACTED_TEXT_CHARS: usize = 100_000; // Limite de 100.000 caracteres para contexto de IA
-
-// Extensões de arquivos potencialmente perigosas/executáveis bloqueadas por segurança
+const MAX_FILE_SIZE_BYTES: usize = 15 * 1024 * 1024;
+const MAX_EXTRACTED_TEXT_CHARS: usize = 100_000;
 const DISALLOWED_EXTENSIONS: &[&str] = &[
     "exe", "bat", "cmd", "sh", "bash", "bin", "php", "phtml", "pyc", "pl",
-    "cgi", "vbs", "vbe", "wsf", "wsh", "scr", "msi", "msp", "hta", "jar",
+    "cgi", "vbs", "vbe", "wsf", "wsh", "scr", "msi", "msp", "hta", "jar", "com", "dll",
+];
+const TEXT_EXTENSIONS: &[&str] = &[
+    "txt", "md", "markdown", "csv", "tsv", "json", "xml", "html", "htm", "css", "js", "ts",
+    "tsx", "jsx", "py", "rs", "java", "c", "cpp", "h", "cs", "go", "rb", "php", "sql", "sh",
+    "yml", "yaml", "toml", "ini", "log", "srt", "vtt",
 ];
 
 fn sanitize_filename(raw_name: &str) -> String {
-    let path = Path::new(raw_name);
-    let base_name = path
+    let base = Path::new(raw_name)
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("documento.txt");
-
-    // Remove caracteres de controle, barras e nulos, limitando o comprimento
-    let sanitized: String = base_name
+    let sanitized: String = base
         .chars()
-        .filter(|c| !c.is_control() && *c != '\0' && *c != '/' && *c != '\\')
+        .filter(|c| !c.is_control() && *c != '/' && *c != '\\')
         .take(150)
         .collect();
+    if sanitized.trim().is_empty() { "documento.txt".to_string() } else { sanitized }
+}
 
-    if sanitized.trim().is_empty() {
-        "documento.txt".to_string()
-    } else {
-        sanitized
+fn is_text_like(file_name: &str, content_type: &str) -> bool {
+    if content_type.starts_with("text/")
+        || content_type == "application/json"
+        || content_type == "application/xml"
+    {
+        return true;
     }
+    Path::new(file_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|ext| TEXT_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+        .unwrap_or(false)
 }
 
 pub async fn upload_file(
+    State(state): State<AppState>,
+    headers: HeaderMap,
     mut multipart: Multipart,
 ) -> Result<Json<Vec<AttachmentInfo>>, (StatusCode, String)> {
+    require_user(&state, &headers).await?;
     let mut attachments = Vec::new();
 
     while let Some(field) = multipart
@@ -46,74 +60,73 @@ pub async fn upload_file(
         .await
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Erro no upload: {}", e)))?
     {
-        let raw_file_name = field
-            .file_name()
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| "documento.txt".to_string());
-
-        let file_name = sanitize_filename(&raw_file_name);
-
-        // Validação de extensões proibidas contra injeção de executáveis
+        if attachments.len() >= 10 {
+            return Err((StatusCode::BAD_REQUEST, "Máximo de 10 arquivos por envio.".to_string()));
+        }
+        let file_name = sanitize_filename(field.file_name().unwrap_or("documento.txt"));
         if let Some(ext) = Path::new(&file_name).extension().and_then(|e| e.to_str()) {
-            let lower_ext = ext.to_lowercase();
-            if DISALLOWED_EXTENSIONS.contains(&lower_ext.as_str()) {
+            if DISALLOWED_EXTENSIONS.contains(&ext.to_lowercase().as_str()) {
                 return Err((
                     StatusCode::BAD_REQUEST,
-                    format!(
-                        "O envio de arquivos com a extensão '.{}' não é permitido por diretrizes de segurança.",
-                        lower_ext
-                    ),
+                    format!("Arquivos .{} não são permitidos por segurança.", ext.to_lowercase()),
                 ));
             }
         }
-
         let content_type = field
             .content_type()
             .map(|s| s.to_string())
-            .unwrap_or_else(|| "text/plain".to_string());
-
+            .unwrap_or_else(|| "application/octet-stream".to_string());
         let bytes = field
             .bytes()
             .await
-            .map_err(|e| (StatusCode::BAD_REQUEST, format!("Erro ao ler bytes: {}", e)))?;
-
-        let size_bytes = bytes.len();
-
-        if size_bytes > MAX_FILE_SIZE_BYTES {
+            .map_err(|e| (StatusCode::BAD_REQUEST, format!("Erro ao ler o arquivo: {}", e)))?;
+        if bytes.len() > MAX_FILE_SIZE_BYTES {
             return Err((
                 StatusCode::PAYLOAD_TOO_LARGE,
-                format!(
-                    "O arquivo '{}' excede o limite máximo permitido de 15 MB.",
-                    file_name
-                ),
+                format!("'{}' excede o limite de 15 MB.", file_name),
             ));
         }
 
-        // Tenta decodificar o conteúdo como texto (UTF-8) com limite seguro
-        let extracted_text = match String::from_utf8(bytes.to_vec()) {
-            Ok(text) => {
-                let trimmed = text.chars().take(MAX_EXTRACTED_TEXT_CHARS).collect::<String>();
-                Some(trimmed)
+        // Só extrai texto de arquivo de texto de verdade. Binário (PDF, imagem,
+        // planilha) vai sem conteúdo inventado: a Ella avisa que não leu.
+        let extracted_text = if is_text_like(&file_name, &content_type) {
+            match String::from_utf8(bytes.to_vec()) {
+                Ok(text) => Some(text.chars().take(MAX_EXTRACTED_TEXT_CHARS).collect()),
+                Err(_) => None,
             }
-            Err(_) => {
-                // Tenta perda de caracteres caso tenha pequenos bytes inválidos
-                let lossy = String::from_utf8_lossy(&bytes).to_string();
-                if lossy.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').count() > (bytes.len() / 2) {
-                    let trimmed = lossy.chars().take(MAX_EXTRACTED_TEXT_CHARS).collect::<String>();
-                    Some(trimmed)
-                } else {
-                    Some(format!("[Arquivo binário '{}' carregado - tamanho {} bytes]", file_name, size_bytes))
-                }
-            }
+        } else {
+            None
         };
 
         attachments.push(AttachmentInfo {
             filename: file_name,
             file_type: content_type,
-            size_bytes,
+            size_bytes: bytes.len(),
             extracted_text,
         });
     }
 
+    if attachments.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "Nenhum arquivo recebido.".to_string()));
+    }
     Ok(Json(attachments))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitizes_path_traversal() {
+        assert_eq!(sanitize_filename("../../etc/passwd"), "passwd");
+        assert_eq!(sanitize_filename("relatorio final.pdf"), "relatorio final.pdf");
+    }
+
+    #[test]
+    fn text_detection() {
+        assert!(is_text_like("notas.md", "application/octet-stream"));
+        assert!(is_text_like("dados", "text/csv"));
+        assert!(!is_text_like("foto.png", "image/png"));
+        assert!(!is_text_like("doc.pdf", "application/pdf"));
+    }
 }

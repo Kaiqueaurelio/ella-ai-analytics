@@ -1,7 +1,8 @@
 use crate::ai::orchestrator::AiOrchestrator;
-use crate::ai::provider::NvidiaNimProvider;
+use crate::ai::provider::{ChatMessage, NvidiaNimProvider};
 use crate::db::Database;
-use crate::models::{SendMessageRequest, SendMessageSyncResponse};
+use crate::handlers::auth::require_user;
+use crate::models::{AppSettings, SendMessageRequest, SendMessageSyncResponse, User};
 use async_stream::stream;
 use axum::{
     extract::State,
@@ -15,7 +16,6 @@ use futures_util::Stream;
 use std::convert::Infallible;
 use std::sync::Arc;
 use tokio::sync::mpsc;
-use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -26,98 +26,231 @@ pub struct AppState {
 
 fn validate_chat_payload(payload: &SendMessageRequest) -> Result<(), (StatusCode, String)> {
     if payload.content.trim().is_empty()
-        && payload
-            .attachments
-            .as_ref()
-            .map_or(true, |a| a.is_empty())
+        && payload.attachments.as_ref().map_or(true, |a| a.is_empty())
     {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "O conteúdo da mensagem não pode ser vazio.".to_string(),
-        ));
+        return Err((StatusCode::BAD_REQUEST, "A mensagem não pode ser vazia.".to_string()));
     }
-
     if payload.content.len() > 50_000 {
         return Err((
             StatusCode::PAYLOAD_TOO_LARGE,
-            "A mensagem excede o limite máximo permitido de 50.000 caracteres por segurança.".to_string(),
+            "A mensagem excede o limite de 50.000 caracteres.".to_string(),
         ));
     }
-
-    if let Some(ref id) = payload.conversation_id {
+    for id in [&payload.conversation_id, &payload.project_id, &payload.client_turn_id]
+        .into_iter()
+        .flatten()
+    {
         if id.len() > 100 || !id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                "Identificador de conversa inválido.".to_string(),
-            ));
+            return Err((StatusCode::BAD_REQUEST, "Identificador inválido.".to_string()));
         }
     }
-
-    if let Some(ref pid) = payload.project_id {
-        if pid.len() > 100 || !pid.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                "Identificador de projeto inválido.".to_string(),
-            ));
+    if let Some(atts) = &payload.attachments {
+        if atts.len() > 10 {
+            return Err((StatusCode::BAD_REQUEST, "Máximo de 10 anexos por mensagem.".to_string()));
+        }
+        for att in atts {
+            if let Some(text) = &att.extracted_text {
+                if text.chars().count() > 100_000 {
+                    return Err((StatusCode::PAYLOAD_TOO_LARGE, "Anexo com texto grande demais.".to_string()));
+                }
+            }
         }
     }
-
     Ok(())
 }
 
-pub async fn chat_sync(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(payload): Json<SendMessageRequest>,
-) -> Result<Json<SendMessageSyncResponse>, (StatusCode, String)> {
-    validate_chat_payload(&payload)?;
+struct PreparedTurn {
+    conversation_id: String,
+    context: Vec<ChatMessage>,
+    chain: Vec<String>,
+    temperature: f32,
+}
 
-    let current_user = if let Some(auth_h) = headers.get("Authorization").and_then(|h| h.to_str().ok()) {
-        let token = auth_h.strip_prefix("Bearer ").unwrap_or(auth_h).trim();
-        state.db.get_user_by_session(token).await.ok().flatten()
-    } else {
-        None
-    };
+/// Valida posse, monta contexto e persiste a mensagem do usuário (exceto regenerar).
+async fn prepare_turn(
+    state: &AppState,
+    user: &User,
+    payload: &SendMessageRequest,
+) -> Result<PreparedTurn, (StatusCode, String)> {
+    validate_chat_payload(payload)?;
+    if !state.provider.is_configured() {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            "A IA ainda não foi configurada no servidor. Tente novamente mais tarde.".to_string(),
+        ));
+    }
+    let settings: AppSettings = state
+        .db
+        .get_settings(&user.id)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let chain = state
+        .orchestrator
+        .model_chain(payload.model.as_deref().or(Some(settings.default_model.as_str())));
+    let model = chain.first().cloned().unwrap_or_default();
 
-    let conv_id = match payload.conversation_id {
-        Some(id) if !id.trim().is_empty() => id,
-        _ => {
-            let new_id = Uuid::new_v4().to_string();
-            let title = payload
-                .content
-                .chars()
-                .take(35)
-                .collect::<String>();
-            let model_name = "meta/llama-3.2-90b-vision-instruct";
+    // O cliente pode gerar o ID de uma conversa nova: repetir a tentativa
+    // depois de uma queda de rede reusa a mesma conversa, sem duplicar.
+    let requested_conversation_id = payload
+        .conversation_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let conversation = match requested_conversation_id {
+        Some(id) => {
+            match state
+                .db
+                .get_conversation(&user.id, id)
+                .await
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            {
+                Some(existing) => existing,
+                None => {
+                    let taken = state
+                        .db
+                        .conversation_exists(id)
+                        .await
+                        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                    if taken {
+                        return Err((
+                            StatusCode::NOT_FOUND,
+                            "Conversa não encontrada.".to_string(),
+                        ));
+                    }
+                    let title: String = payload.content.trim().chars().take(48).collect();
+                    let title = if title.is_empty() {
+                        "Nova conversa".to_string()
+                    } else {
+                        title
+                    };
+                    state
+                        .db
+                        .create_conversation_with_id(&user.id, Some(id), &title, &model)
+                        .await
+                        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+                }
+            }
+        }
+        None => {
+            if payload.regenerate {
+                return Err((StatusCode::BAD_REQUEST, "Nada para regenerar.".to_string()));
+            }
+            let title: String = payload.content.trim().chars().take(48).collect();
+            let title = if title.is_empty() { "Nova conversa".to_string() } else { title };
             state
                 .db
-                .create_conversation(&new_id, &title, model_name)
+                .create_conversation(&user.id, &title, &model)
                 .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-            new_id
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         }
     };
 
-    // Auditoria de Moderação de Segurança da Decode Analytics
-    let _ = state.db.check_and_record_moderation(
-        current_user.as_ref().map(|u| u.id.as_str()),
-        current_user.as_ref().map(|u| u.email.as_str()),
-        current_user.as_ref().map(|u| u.name.as_str()),
-        Some(&conv_id),
-        &payload.content,
-    ).await;
+    if let Some(pid) = payload.project_id.as_deref().filter(|s| !s.trim().is_empty()) {
+        let exists = state
+            .db
+            .get_project(&user.id, pid)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if exists.is_none() {
+            return Err((StatusCode::NOT_FOUND, "Projeto não encontrado.".to_string()));
+        }
+    }
 
-    let att_json = payload.attachments.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default());
-    let user_msg = state
+    let mut history = state
         .db
-        .add_message(&conv_id, "user", &payload.content, att_json.as_deref())
+        .list_messages(&conversation.id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let context_messages = state
+    let client_turn_id = payload
+        .client_turn_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    // Repetição da mesma tentativa: o turno já está salvo. Não duplica a
+    // mensagem do usuário; remove só a resposta parcial/completa dela.
+    let existing_turn = client_turn_id.and_then(|turn_id| {
+        history
+            .iter()
+            .position(|m| m.role == "user" && m.client_turn_id.as_deref() == Some(turn_id))
+    });
+
+    let mut persist_user_message = !payload.regenerate;
+    if let Some(index) = existing_turn {
+        if history[index].content != payload.content {
+            return Err((
+                StatusCode::CONFLICT,
+                "Esta tentativa já foi registrada com outro conteúdo.".to_string(),
+            ));
+        }
+        let after = &history[index + 1..];
+        if after.iter().any(|m| m.role == "user") {
+            return Err((
+                StatusCode::CONFLICT,
+                "Este turno já foi superado por mensagens mais novas.".to_string(),
+            ));
+        }
+        let stale_ids: Vec<String> = after.iter().map(|m| m.id.clone()).collect();
+        state
+            .db
+            .delete_messages_by_ids(&stale_ids)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        history.truncate(index);
+        persist_user_message = false;
+    } else if payload.regenerate {
+        if history.is_empty() {
+            // A tentativa original nunca chegou ao servidor: salva agora.
+            persist_user_message = true;
+        } else {
+            let Some(index) = history.iter().rposition(|m| m.role == "user") else {
+                return Err((StatusCode::BAD_REQUEST, "Nada para regenerar.".to_string()));
+            };
+            if history[index].content != payload.content {
+                return Err((
+                    StatusCode::CONFLICT,
+                    "A última mensagem mudou. Recarregue a conversa e tente de novo.".to_string(),
+                ));
+            }
+            if let Some(turn_id) = client_turn_id {
+                state
+                    .db
+                    .set_message_client_turn(&history[index].id, turn_id)
+                    .await
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            }
+            let stale_ids: Vec<String> =
+                history[index + 1..].iter().map(|m| m.id.clone()).collect();
+            state
+                .db
+                .delete_messages_by_ids(&stale_ids)
+                .await
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            history.truncate(index);
+            persist_user_message = false;
+        }
+    }
+
+    if existing_turn.is_none() {
+        let _ = state
+            .db
+            .check_and_record_moderation(
+                Some(&user.id),
+                Some(&user.email),
+                Some(&user.name),
+                Some(&conversation.id),
+                &payload.content,
+            )
+            .await;
+    }
+
+    let context = state
         .orchestrator
         .assemble_context(
-            Some(&conv_id),
+            &user.id,
+            &settings,
+            &history,
             &payload.content,
             payload.attachments.as_deref(),
             payload.project_id.as_deref(),
@@ -125,24 +258,61 @@ pub async fn chat_sync(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    // Modelo gerenciado internamente pelo backend da Decode Analytics
-    let model = "meta/llama-3.2-90b-vision-instruct";
-    let settings = state.db.get_settings().await.unwrap_or_default();
+    if persist_user_message {
+        let att_json = payload
+            .attachments
+            .as_ref()
+            .map(|a| serde_json::to_string(a).unwrap_or_default());
+        state
+            .db
+            .add_message_with_client_turn(
+                &conversation.id,
+                "user",
+                &payload.content,
+                att_json.as_deref(),
+                client_turn_id,
+            )
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
 
+    Ok(PreparedTurn {
+        conversation_id: conversation.id,
+        context,
+        chain,
+        temperature: settings.temperature,
+    })
+}
+
+pub async fn chat_sync(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<SendMessageRequest>,
+) -> Result<Json<SendMessageSyncResponse>, (StatusCode, String)> {
+    let user = require_user(&state, &headers).await?;
+    let turn = prepare_turn(&state, &user, &payload).await?;
     let reply = state
         .provider
-        .chat_sync(model, context_messages, settings.temperature)
+        .chat_sync(&turn.chain, turn.context, turn.temperature)
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
-
     let assistant_msg = state
         .db
-        .add_message(&conv_id, "assistant", &reply, None)
+        .add_message(&turn.conversation_id, "assistant", &reply, None)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-
+    let messages = state
+        .db
+        .list_messages(&turn.conversation_id)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let user_msg = messages
+        .into_iter()
+        .rev()
+        .find(|m| m.role == "user")
+        .ok_or((StatusCode::INTERNAL_SERVER_ERROR, "Turno não encontrado.".to_string()))?;
     Ok(Json(SendMessageSyncResponse {
-        conversation_id: conv_id,
+        conversation_id: turn.conversation_id,
         user_message: user_msg,
         assistant_message: assistant_msg,
     }))
@@ -153,121 +323,51 @@ pub async fn chat_stream(
     headers: HeaderMap,
     Json(payload): Json<SendMessageRequest>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, (StatusCode, String)> {
-    validate_chat_payload(&payload)?;
-
-    let current_user = if let Some(auth_h) = headers.get("Authorization").and_then(|h| h.to_str().ok()) {
-        let token = auth_h.strip_prefix("Bearer ").unwrap_or(auth_h).trim();
-        state.db.get_user_by_session(token).await.ok().flatten()
-    } else {
-        None
-    };
-
-    let is_new = payload.conversation_id.is_none()
-        || payload
-            .conversation_id
-            .as_ref()
-            .map(|s| s.trim().is_empty())
-            .unwrap_or(true);
-
-    let conv_id = if is_new {
-        let new_id = Uuid::new_v4().to_string();
-        let title = payload.content.chars().take(35).collect::<String>();
-        let model_name = "meta/llama-3.2-90b-vision-instruct";
-        state
-            .db
-            .create_conversation(&new_id, &title, model_name)
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-        new_id
-    } else {
-        payload.conversation_id.clone().unwrap()
-    };
-
-    // Auditoria de Moderação de Segurança da Decode Analytics
-    let _ = state.db.check_and_record_moderation(
-        current_user.as_ref().map(|u| u.id.as_str()),
-        current_user.as_ref().map(|u| u.email.as_str()),
-        current_user.as_ref().map(|u| u.name.as_str()),
-        Some(&conv_id),
-        &payload.content,
-    ).await;
-
-    let att_json = payload.attachments.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default());
-    let _ = state
-        .db
-        .add_message(&conv_id, "user", &payload.content, att_json.as_deref())
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-
-    let context_messages = state
-        .orchestrator
-        .assemble_context(
-            Some(&conv_id),
-            &payload.content,
-            payload.attachments.as_deref(),
-            payload.project_id.as_deref(),
-        )
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-
-    // O modelo fica 100% gerenciado internamente pelo backend da Decode Analytics
-    let model = "meta/llama-3.2-90b-vision-instruct".to_string();
-
-    let settings = state.db.get_settings().await.unwrap_or_default();
-    let temperature = settings.temperature;
+    let user = require_user(&state, &headers).await?;
+    let turn = prepare_turn(&state, &user, &payload).await?;
 
     let (tx, mut rx) = mpsc::channel::<Result<String, String>>(100);
-
     let provider = state.provider.clone();
     tokio::spawn(async move {
-        provider
-            .chat_stream(&model, context_messages, temperature, tx)
-            .await;
+        provider.chat_stream(turn.chain, turn.context, turn.temperature, tx).await;
     });
 
-    let db_clone = state.db.clone();
-    let conv_id_clone = conv_id.clone();
-
+    let db = state.db.clone();
+    let conv_id = turn.conversation_id;
     let output_stream = stream! {
-        let start_event = serde_json::json!({
-            "type": "start",
-            "conversation_id": conv_id_clone
-        });
-        yield Ok(Event::default().data(start_event.to_string()));
-
-        let mut full_response = String::new();
-
-        while let Some(msg_res) = rx.recv().await {
-            match msg_res {
+        yield Ok(Event::default().data(
+            serde_json::json!({"type": "start", "conversation_id": conv_id}).to_string(),
+        ));
+        let mut full = String::new();
+        let mut failed = false;
+        while let Some(msg) = rx.recv().await {
+            match msg {
                 Ok(token) => {
-                    full_response.push_str(&token);
-                    let token_event = serde_json::json!({
-                        "type": "token",
-                        "token": token
-                    });
-                    yield Ok(Event::default().data(token_event.to_string()));
+                    full.push_str(&token);
+                    yield Ok(Event::default().data(
+                        serde_json::json!({"type": "token", "token": token}).to_string(),
+                    ));
                 }
                 Err(err) => {
-                    let err_event = serde_json::json!({
-                        "type": "error",
-                        "error": err
-                    });
-                    yield Ok(Event::default().data(err_event.to_string()));
-                    return;
+                    failed = true;
+                    yield Ok(Event::default().data(
+                        serde_json::json!({"type": "error", "error": err, "conversation_id": conv_id}).to_string(),
+                    ));
+                    break;
                 }
             }
         }
-
-        if !full_response.is_empty() {
-            let _ = db_clone.add_message(&conv_id_clone, "assistant", &full_response, None).await;
+        if !failed {
+            if !full.is_empty() {
+                let _ = db.add_message(&conv_id, "assistant", &full, None).await;
+            }
+            yield Ok(Event::default().data(
+                serde_json::json!({"type": "done", "conversation_id": conv_id}).to_string(),
+            ));
+        } else if !full.is_empty() {
+            // Resposta parcial real fica salva; o erro já foi avisado ao cliente.
+            let _ = db.add_message(&conv_id, "assistant", &full, None).await;
         }
-
-        let done_event = serde_json::json!({
-            "type": "done",
-            "conversation_id": conv_id_clone
-        });
-        yield Ok(Event::default().data(done_event.to_string()));
     };
-
     Ok(Sse::new(output_stream).keep_alive(KeepAlive::default()))
 }

@@ -1,14 +1,17 @@
 use serde::{Deserialize, Serialize};
 
+pub const DEFAULT_MODEL: &str = "z-ai/glm-5.3-flash";
+pub const FAST_MODEL: &str = "nvidia/nemotron-3.5-lightning-30b-a3b";
+
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct User {
     pub id: String,
     pub email: String,
     pub name: String,
     pub avatar_url: Option<String>,
-    pub provider: String, // "google" | "apple" | "local"
+    pub provider: String,
     pub provider_id: Option<String>,
-    pub role: String, // "admin" | "user"
+    pub role: String,
     pub created_at: String,
 }
 
@@ -26,10 +29,12 @@ pub struct Conversation {
 pub struct Message {
     pub id: String,
     pub conversation_id: String,
-    pub role: String, // "system", "user", "assistant"
+    pub role: String,
     pub content: String,
-    pub attachments: Option<String>, // JSON string de anexos
+    pub attachments: Option<String>,
     pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_turn_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
@@ -37,7 +42,7 @@ pub struct Memory {
     pub id: String,
     pub user_id: Option<String>,
     pub content: String,
-    pub category: String, // "preference", "fact", "instruction"
+    pub category: String,
     pub created_at: String,
 }
 
@@ -53,7 +58,6 @@ pub struct Project {
     pub updated_at: String,
 }
 
-// Log de Moderação / Auditoria para o Administrador
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct AuditLog {
     pub id: String,
@@ -63,16 +67,14 @@ pub struct AuditLog {
     pub conversation_id: Option<String>,
     pub content: String,
     pub flag_reason: String,
-    pub severity: String, // "low", "medium", "high"
-    pub status: String,   // "pending", "reviewed", "dismissed"
-    pub ai_assessment: Option<String>, // Análise explicativa gerada pela IA
+    pub severity: String,
+    pub status: String,
+    pub ai_assessment: Option<String>,
     pub created_at: String,
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
 pub struct AssessPolicyRequest {
-    pub message_id: Option<String>,
     pub log_id: Option<String>,
     pub content: String,
     pub user_email: Option<String>,
@@ -108,13 +110,19 @@ pub struct UpdateConversationRequest {
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
 pub struct SendMessageRequest {
     pub conversation_id: Option<String>,
     pub content: String,
     pub model: Option<String>,
     pub attachments: Option<Vec<AttachmentInfo>>,
     pub project_id: Option<String>,
+    /// Quando true, regenera a última resposta sem duplicar a mensagem do usuário.
+    #[serde(default)]
+    pub regenerate: bool,
+    /// ID gerado pelo cliente para o turno. Repetir a mesma tentativa
+    /// (ex.: conexão caiu depois de o servidor salvar) não duplica a mensagem.
+    #[serde(default)]
+    pub client_turn_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -148,141 +156,89 @@ pub struct ModelInfo {
     pub is_default: bool,
 }
 
-// Configurações inspiradas na tela oficial de Personalização e Ajustes
+/// Configurações reais por usuário. Só campos que o app de fato aplica.
 #[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(default)]
 pub struct AppSettings {
     pub user_name: String,
     pub default_model: String,
     pub temperature: f32,
     pub custom_instructions: String,
-    pub theme: String, // "dark" | "light" | "system"
-    // Personalização do Assistente (Estilo ChatGPT)
+    pub theme: String,
     pub memory_enabled: bool,
-    pub warmth: String,          // "Padrão" | "Frio/Direto" | "Acolhedor" | "Muito Caloroso"
-    pub enthusiasm: String,      // "Padrão" | "Baixo" | "Moderado" | "Alto"
-    pub emoji_usage: String,     // "Padrão" | "Nenhum" | "Moderado" | "Frequente"
-    pub titles_and_lists: String,// "Padrão" | "Mais listas" | "Apenas parágrafos" | "Mínimo de formatação"
-    pub tone_style: String,      // "Amigável" | "Profissional" | "Objetivo" | "Descontraído"
-    pub cordiality: String,      // "Padrão" | "Formal" | "Casual"
-    pub visual_responses: String,// "Padrão" | "Conciso" | "Detalhado"
-    pub code_review_mode: bool,  // Revisão técnica de código
-
-    #[serde(default)]
+    pub warmth: String,
+    pub enthusiasm: String,
+    pub emoji_usage: String,
+    pub titles_and_lists: String,
+    pub tone_style: String,
+    pub cordiality: String,
+    pub visual_responses: String,
+    pub code_review_mode: bool,
     pub nickname: Option<String>,
-    #[serde(default)]
     pub occupation: Option<String>,
-    #[serde(default)]
     pub about_you: Option<String>,
-    #[serde(default)]
-    pub phone_number: Option<String>,
-    #[serde(default)]
     pub voice_name: Option<String>,
-    #[serde(default)]
-    pub voice_model: Option<String>,
-    #[serde(default)]
-    pub voice_language: Option<String>,
-    #[serde(default)]
-    pub auto_start_voice: Option<bool>,
-    #[serde(default)]
-    pub background_voice: Option<bool>,
-    #[serde(default)]
-    pub home_screen: Option<String>,
-    #[serde(default)]
-    pub app_language: Option<String>,
-    #[serde(default)]
-    pub auto_spell_check: Option<bool>,
-    #[serde(default)]
-    pub haptic_feedback: Option<bool>,
-    #[serde(default)]
-    pub auto_model_switch: Option<bool>,
-    #[serde(default)]
-    pub search_suggestions: Option<bool>,
-    #[serde(default)]
-    pub trending_searches: Option<bool>,
-    #[serde(default)]
-    pub auto_web_search: Option<bool>,
-    #[serde(default)]
-    pub reduce_sensitive_content: Option<bool>,
-    #[serde(default)]
-    pub dismiss_keyboard_on_send: Option<bool>,
-    #[serde(default)]
-    pub show_context_window: Option<bool>,
-    #[serde(default)]
-    pub continuation_behavior: Option<String>,
-    #[serde(default)]
-    pub wrap_code_diff: Option<bool>,
-    #[serde(default)]
-    pub live_activities: Option<String>,
-    #[serde(default)]
-    pub personalized_ads: Option<bool>,
-    #[serde(default)]
-    pub trust_contact_name: Option<String>,
-    #[serde(default)]
-    pub trust_contact_phone: Option<String>,
 }
 
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            user_name: "Kaique Aurélio".to_string(),
-            default_model: "meta/llama-3.2-90b-vision-instruct".to_string(),
+            user_name: String::new(),
+            default_model: DEFAULT_MODEL.to_string(),
             temperature: 0.7,
             custom_instructions: String::new(),
             theme: "dark".to_string(),
             memory_enabled: true,
-            warmth: "Acolhedor".to_string(),
+            warmth: "Padrão".to_string(),
             enthusiasm: "Padrão".to_string(),
             emoji_usage: "Padrão".to_string(),
             titles_and_lists: "Padrão".to_string(),
-            tone_style: "Amigável".to_string(),
+            tone_style: "Padrão".to_string(),
             cordiality: "Padrão".to_string(),
             visual_responses: "Padrão".to_string(),
-            code_review_mode: true,
-
-            nickname: Some("Kaka".to_string()),
-            occupation: Some("Engenheiro de Software".to_string()),
-            about_you: Some("Fundador da Decode Analytics, desenvolvedor líder.".to_string()),
-            phone_number: Some("+5511939222885".to_string()),
-            voice_name: Some("Sol".to_string()),
-            voice_model: Some("Live".to_string()),
-            voice_language: Some("português".to_string()),
-            auto_start_voice: Some(false),
-            background_voice: Some(true),
-            home_screen: Some("Chat".to_string()),
-            app_language: Some("português".to_string()),
-            auto_spell_check: Some(true),
-            haptic_feedback: Some(true),
-            auto_model_switch: Some(true),
-            search_suggestions: Some(true),
-            trending_searches: Some(true),
-            auto_web_search: Some(true),
-            reduce_sensitive_content: Some(false),
-            dismiss_keyboard_on_send: Some(true),
-            show_context_window: Some(false),
-            continuation_behavior: Some("Redirecionar".to_string()),
-            wrap_code_diff: Some(true),
-            live_activities: Some("Uma por computador remoto".to_string()),
-            personalized_ads: Some(true),
-            trust_contact_name: None,
-            trust_contact_phone: None,
+            code_review_mode: false,
+            nickname: None,
+            occupation: None,
+            about_you: None,
+            voice_name: Some("Isabela".to_string()),
         }
     }
 }
 
-// Modelos de Autenticação (Google, Apple e Sessão)
+impl AppSettings {
+    pub fn sanitized(mut self) -> Self {
+        self.temperature = self.temperature.clamp(0.0, 1.5);
+        if self.default_model.trim().is_empty() {
+            self.default_model = DEFAULT_MODEL.to_string();
+        }
+        self.custom_instructions = self.custom_instructions.trim().chars().take(4000).collect();
+        self.user_name = self.user_name.trim().chars().take(80).collect();
+        let clean = |value: Option<String>, limit: usize| {
+            value
+                .map(|v| v.trim().chars().take(limit).collect::<String>())
+                .filter(|v| !v.is_empty())
+        };
+        self.nickname = clean(self.nickname, 80);
+        self.occupation = clean(self.occupation, 120);
+        self.about_you = clean(self.about_you, 2000);
+        self
+    }
+}
+
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
 pub struct SocialLoginRequest {
-    pub provider: String, // "google" | "apple" | "demo"
+    pub provider: String,
     pub id_token: Option<String>,
-    pub code: Option<String>,
-    pub name: Option<String>,
-    pub email: Option<String>,
-    pub avatar_url: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct AuthResponse {
     pub token: String,
     pub user: User,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TtsRequest {
+    pub text: String,
+    pub voice: Option<String>,
 }

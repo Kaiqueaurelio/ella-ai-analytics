@@ -1,4 +1,6 @@
 # Project rules
-- Read account identity from the managed Cloud client and validate it with getUser; legacy local tokens do not represent Cloud sessions.
-- Derive account roles through the protected database role function, never from email or editable metadata.
-- Keep screenshot-inspired settings in the existing settings dialog; unavailable integrations must not show fabricated success states.
+- Ella Ribeiro é produto real: nada simulado. Recurso sem backend funcionando sai da UI ou mostra erro honesto — nunca resposta pronta, sucesso fabricado ou integração decorativa.
+- IA somente NVIDIA, com chave própria deste app, só no servidor. Modelos vigentes com fallback (primário/reserva) e IDs trocáveis por env.
+- Identidade vem do id_token Google validado no backend; papel admin só pela lista ADMIN_EMAILS. Dados sempre isolados por usuário.
+- Rota gratuita de verdade: Vercel (frontend) + Render free (backend) + Neon free (Postgres). Nada de trial que vira cobrança.
+- Configurações só com controles que o app realmente aplica.

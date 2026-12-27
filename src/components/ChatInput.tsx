@@ -5,11 +5,6 @@ import {
   X,
   Square,
   Loader2,
-  Globe,
-  Sparkles,
-  Search,
-  Code2,
-  FileSearch,
   Mic,
   MicOff,
   AudioLines,
@@ -18,7 +13,7 @@ import { AttachmentInfo } from '../types';
 import { api } from '../services/api';
 
 interface ChatInputProps {
-  onSendMessage: (content: string, attachments: AttachmentInfo[], webSearch: boolean) => void;
+  onSendMessage: (content: string, attachments: AttachmentInfo[]) => void;
   isStreaming: boolean;
   onStopStreaming: () => void;
   placeholder?: string;
@@ -42,7 +37,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [content, setContent] = useState('');
   const [attachments, setAttachments] = useState<AttachmentInfo[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
+  const [error, setError] = useState('');
   const [isListening, setIsListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -63,9 +58,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      alert(
-        'O seu navegador não possui suporte nativo para ditado por voz. Recomendamos o Google Chrome, Edge ou Safari.'
-      );
+      setError('Este navegador não tem ditado por voz. Tente Chrome, Edge ou Safari.');
       return;
     }
 
@@ -132,14 +125,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const handleSend = () => {
     if ((!content.trim() && attachments.length === 0) || isStreaming) return;
     if (content.length > MAX_TEXT_LENGTH) {
-      alert('Sua mensagem excede o limite máximo permitido de 50.000 caracteres por segurança.');
+      setError('A mensagem excede o limite de 50.000 caracteres.');
       return;
     }
     if (isListening && recognitionRef.current) {
       recognitionRef.current.stop();
       setIsListening(false);
     }
-    onSendMessage(content.trim(), attachments, webSearchEnabled);
+    onSendMessage(content.trim(), attachments);
     setContent('');
     setAttachments([]);
     if (textareaRef.current) {
@@ -153,15 +146,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
     for (const file of fileList) {
       if (file.size > MAX_FILE_SIZE) {
-        alert(`O arquivo "${file.name}" excede o tamanho máximo permitido de 15 MB.`);
+        setError(`"${file.name}" excede o limite de 15 MB.`);
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
       if (BLOCKED_EXTENSIONS.includes(ext)) {
-        alert(
-          `O envio de arquivos com a extensão ".${ext}" não é permitido por diretrizes de segurança.`
-        );
+        setError(`Arquivos .${ext} não são permitidos por segurança.`);
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
@@ -172,7 +163,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       const uploaded = await api.uploadFiles(e.target.files);
       setAttachments((prev) => [...prev, ...uploaded]);
     } catch (err: any) {
-      alert(`Falha no upload do arquivo: ${err.message}`);
+      setError(err.message || 'Falha no upload do arquivo.');
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
@@ -213,7 +204,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <Paperclip className="w-3.5 h-3.5 text-brand-400" />
                 <span className="font-mono truncate max-w-xs">{att.filename}</span>
                 <span className="text-[10px] text-slate-500">
-                  ({(att.size_bytes / 1024).toFixed(1)} KB)
+                  ({(att.size_bytes / 1024).toFixed(1)} KB{att.extracted_text ? '' : ' · conteúdo não lido'})
                 </span>
                 <button
                   onClick={() => handleRemoveAttachment(idx)}
@@ -226,7 +217,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </div>
         )}
 
-        {/* Caixa de Entrada Estilo GPT / Gemini */}
+        {error && (
+          <p role="alert" className="mb-2 text-xs text-rose-300 bg-rose-950/40 border border-rose-900/60 rounded-xl px-3 py-2">
+            {error}
+          </p>
+        )}
+
+        {/* Caixa de Entrada Estilo GPT */}
         <div className="relative rounded-2xl bg-[#181c24] border border-white/[0.08] focus-within:border-white/20 shadow-xl transition duration-150 flex flex-col p-2 sm:p-2.5">
           <textarea
             ref={textareaRef}
@@ -235,7 +232,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onChange={(e) => setContent(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="ella-chat-textarea w-full bg-transparent px-3 pt-2 pb-3 text-base text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[88px] max-h-[220px] leading-relaxed"
+            className="ella-chat-textarea w-full bg-transparent px-3 pt-2 pb-3 text-base text-slate-100 placeholder-slate-400 resize-none focus:outline-none min-h-[52px] max-h-[220px] leading-relaxed"
           />
 
           <div className="flex items-center justify-between pt-1 px-1">
@@ -254,7 +251,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading || isStreaming}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 text-xs"
+                className="p-2.5 sm:p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 text-xs"
                 title="Anexar documentos ou código"
               >
                 {isUploading ? (
@@ -264,28 +261,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 )}
                 <span className="hidden sm:inline font-medium">Anexar</span>
               </button>
-
-              {/* Botão de Pesquisa Web Integrada */}
-              <button
-                type="button"
-                onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-                className={`p-1.5 rounded-lg transition flex items-center gap-1.5 text-xs font-medium ${
-                  webSearchEnabled
-                    ? 'bg-white/10 text-white border border-white/20 shadow-sm'
-                    : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
-                }`}
-                title="Ativar busca em tempo real na internet"
-              >
-                <Globe className={`w-4 h-4 ${webSearchEnabled ? 'text-sky-400' : ''}`} />
-                <span className="hidden sm:inline">Pesquisa</span>
-              </button>
-
               {/* Botão de Ditado por Voz */}
               <button
                 type="button"
                 onClick={toggleListening}
                 disabled={isStreaming}
-                className={`p-1.5 rounded-lg transition flex items-center gap-1.5 text-xs font-medium ${
+                className={`p-2.5 sm:p-1.5 rounded-lg transition flex items-center gap-1.5 text-xs font-medium ${
                   isListening
                     ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
                     : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
@@ -310,7 +291,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <button
                   type="button"
                   onClick={onOpenVoiceMode}
-                  className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center active:scale-95"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center active:scale-95"
                   title="Conversar por voz com a Ella"
                   aria-label="Abrir modo de voz"
                 >
@@ -321,7 +302,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 <button
                   type="button"
                   onClick={onStopStreaming}
-                  className="w-8 h-8 rounded-xl bg-white hover:bg-slate-200 text-slate-950 transition flex items-center justify-center shadow-md active:scale-95"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-white hover:bg-slate-200 text-slate-950 transition flex items-center justify-center shadow-md active:scale-95"
                   title="Interromper geração"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" />
@@ -331,7 +312,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   type="button"
                   onClick={handleSend}
                   disabled={!content.trim() && attachments.length === 0}
-                  className={`w-8 h-8 rounded-xl transition flex items-center justify-center shadow-sm active:scale-95 ${
+                  className={`w-10 h-10 sm:w-8 sm:h-8 rounded-xl transition flex items-center justify-center shadow-sm active:scale-95 ${
                     content.trim() || attachments.length > 0
                       ? 'bg-white text-slate-950 hover:bg-slate-200'
                       : 'bg-white/[0.06] text-slate-500 cursor-not-allowed'

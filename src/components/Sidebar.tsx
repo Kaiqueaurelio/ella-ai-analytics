@@ -274,19 +274,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                    <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
                       {isEditing ? (
                         <>
                           <button
                             onClick={(e) => handleConfirmRename(conv.id, e)}
-                            className="p-1 hover:text-green-400 rounded transition"
+                            className="p-2 md:p-1 hover:text-green-400 rounded transition"
                             title="Salvar"
                           >
                             <Check className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={handleCancelRename}
-                            className="p-1 hover:text-red-400 rounded transition"
+                            className="p-2 md:p-1 hover:text-red-400 rounded transition"
                             title="Cancelar"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -296,7 +296,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <>
                           <button
                             onClick={(e) => handleStartRename(conv, e)}
-                            className="p-1 hover:text-slate-200 rounded transition"
+                            className="p-2 md:p-1 hover:text-slate-200 rounded transition"
                             title="Renomear conversa"
                           >
                             <Edit2 className="w-3 h-3" />
@@ -306,7 +306,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               e.stopPropagation();
                               onDeleteConversation(conv.id);
                             }}
-                            className="p-1 hover:text-red-400 rounded transition"
+                            className="p-2 md:p-1 hover:text-red-400 rounded transition"
                             title="Excluir conversa"
                           >
                             <Trash2 className="w-3 h-3" />

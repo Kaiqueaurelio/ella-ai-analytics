@@ -19,6 +19,7 @@ export const MemoryModal: React.FC<MemoryModalProps> = ({
   const [content, setContent] = useState('');
   const [category, setCategory] = useState('preference');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
@@ -32,7 +33,7 @@ export const MemoryModal: React.FC<MemoryModalProps> = ({
       setContent('');
       onRefreshMemories();
     } catch (err: any) {
-      alert(`Erro ao adicionar memória: ${err.message}`);
+      setError(err.message || 'Falha ao salvar. Tente de novo.');
     } finally {
       setIsSubmitting(false);
     }
@@ -66,6 +67,7 @@ export const MemoryModal: React.FC<MemoryModalProps> = ({
           </button>
         </div>
 
+        {error && <p role="alert" className="mx-5 mt-4 rounded-xl border border-rose-900/60 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">{error}</p>}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           <div className="bg-brand-950/40 border border-brand-800/40 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-brand-300">
             <ShieldCheck className="w-4 h-4 flex-shrink-0 mt-0.5" />
