@@ -97,16 +97,6 @@ async fn prepare_turn(
             "A IA ainda não foi configurada no servidor. Tente novamente mais tarde.".to_string(),
         ));
     }
-    let settings: AppSettings = state
-        .db
-        .get_settings(&user.id)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let chain = state
-        .orchestrator
-        .model_chain(payload.model.as_deref().or(Some(settings.default_model.as_str())));
-    let model = chain.first().cloned().unwrap_or_default();
-
     // O cliente pode gerar o ID de uma conversa nova: repetir a tentativa
     // depois de uma queda de rede reusa a mesma conversa, sem duplicar.
     let requested_conversation_id = payload
@@ -114,14 +104,31 @@ async fn prepare_turn(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
+
+    // Configurações e conversa existente são independentes: busca em paralelo
+    // para cortar o tempo até o primeiro token.
+    let (settings_res, existing_res) = tokio::join!(
+        state.db.get_settings(&user.id),
+        async {
+            match requested_conversation_id {
+                Some(id) => state.db.get_conversation(&user.id, id).await.map(Some),
+                None => Ok(None),
+            }
+        }
+    );
+    let settings: AppSettings = settings_res
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let existing_conversation = existing_res
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .flatten();
+    let chain = state
+        .orchestrator
+        .model_chain(payload.model.as_deref().or(Some(settings.default_model.as_str())));
+    let model = chain.first().cloned().unwrap_or_default();
+
     let conversation = match requested_conversation_id {
         Some(id) => {
-            match state
-                .db
-                .get_conversation(&user.id, id)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-            {
+            match existing_conversation {
                 Some(existing) => existing,
                 None => {
                     let taken = state
@@ -163,21 +170,26 @@ async fn prepare_turn(
         }
     };
 
-    if let Some(pid) = payload.project_id.as_deref().filter(|s| !s.trim().is_empty()) {
-        let exists = state
-            .db
-            .get_project(&user.id, pid)
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-        if exists.is_none() {
-            return Err((StatusCode::NOT_FOUND, "Projeto não encontrado.".to_string()));
-        }
+    // Projeto (validação + contexto, uma busca só) e histórico recente
+    // são independentes: em paralelo. Contexto usa 40; 60 dá margem
+    // para regenerar/repetir o turno atual sem carregar tudo.
+    let project_id = payload.project_id.as_deref().filter(|s| !s.trim().is_empty());
+    let (project_res, history_res) = tokio::join!(
+        async {
+            match project_id {
+                Some(pid) => state.db.get_project(&user.id, pid).await.map(Some),
+                None => Ok(None),
+            }
+        },
+        state.db.list_recent_messages(&conversation.id, 60)
+    );
+    let project = project_res
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .flatten();
+    if project_id.is_some() && project.is_none() {
+        return Err((StatusCode::NOT_FOUND, "Projeto não encontrado.".to_string()));
     }
-
-    let mut history = state
-        .db
-        .list_messages(&conversation.id)
-        .await
+    let mut history = history_res
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let client_turn_id = payload
@@ -250,31 +262,33 @@ async fn prepare_turn(
         }
     }
 
-    if existing_turn.is_none() {
-        let _ = state
-            .db
-            .check_and_record_moderation(
-                Some(&user.id),
-                Some(&user.email),
-                Some(&user.name),
-                Some(&conversation.id),
-                &payload.content,
-            )
-            .await;
-    }
-
     let mode_note = mode_instruction(payload.mode.as_deref())?;
-    let mut context = state
-        .orchestrator
-        .assemble_context(
+    // Moderação (registro) e montagem de contexto são independentes.
+    let (_, context_res) = tokio::join!(
+        async {
+            if existing_turn.is_none() {
+                let _ = state
+                    .db
+                    .check_and_record_moderation(
+                        Some(&user.id),
+                        Some(&user.email),
+                        Some(&user.name),
+                        Some(&conversation.id),
+                        &payload.content,
+                    )
+                    .await;
+            }
+        },
+        state.orchestrator.assemble_context(
             &user.id,
             &settings,
             &history,
             &payload.content,
             payload.attachments.as_deref(),
-            payload.project_id.as_deref(),
+            project.as_ref(),
         )
-        .await
+    );
+    let mut context = context_res
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     if let Some(note) = mode_note {
         if let Some(system) = context.first_mut() {
@@ -331,7 +345,7 @@ pub async fn chat_sync(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let messages = state
         .db
-        .list_messages(&turn.conversation_id)
+        .list_recent_messages(&turn.conversation_id, 5)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let user_msg = messages

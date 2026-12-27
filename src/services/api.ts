@@ -27,6 +27,28 @@ function normalizeApiBase(value?: string): string {
 
 export const API_BASE = normalizeApiBase(import.meta.env?.VITE_API_BASE_URL);
 
+/**
+ * Aquece o backend (Render free hiberna) enquanto a pessoa lê a landing:
+ * preconnect para a origem da API + health fire-and-forget, sem bloquear a tela.
+ */
+export function warmUpServer(): void {
+  try {
+    if (/^https?:\/\//.test(API_BASE)) {
+      const origin = new URL(API_BASE).origin;
+      if (!document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+        const link = document.createElement('link');
+        link.rel = 'preconnect';
+        link.href = origin;
+        link.crossOrigin = 'anonymous';
+        document.head.appendChild(link);
+      }
+    }
+    fetch(`${API_BASE}/health`, { method: 'GET', keepalive: true }).catch(() => {});
+  } catch {
+    // Aquecimento é oportunista: falha aqui nunca quebra a tela.
+  }
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {

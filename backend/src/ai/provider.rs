@@ -199,13 +199,24 @@ impl NvidiaNimProvider {
             temperature,
         };
         let headers = self.headers().map_err(|e| (e, false))?;
-        let res = self
+        // Prazo até o primeiro token: modelo travado não segura a pessoa;
+        // sem token em 25s, a cadeia cai para o modelo reserva.
+        let first_token_deadline =
+            tokio::time::Instant::now() + Duration::from_secs(25);
+        let send_fut = self
             .client
             .post(self.url())
             .headers(headers)
             .json(&body)
-            .send()
+            .send();
+        let res = tokio::time::timeout_at(first_token_deadline, send_fut)
             .await
+            .map_err(|_| {
+                (
+                    "A IA demorou demais para começar a responder.".to_string(),
+                    false,
+                )
+            })?
             .map_err(|e| (format!("Falha ao conectar com a NVIDIA: {}", e), false))?;
 
         if !res.status().is_success() {
@@ -219,7 +230,23 @@ impl NvidiaNimProvider {
         let mut buffer = String::new();
         let mut received = false;
 
-        while let Some(chunk_res) = stream.next().await {
+        loop {
+            // Antes do primeiro token, respeita o prazo; depois que o texto
+            // começa a fluir, não corta a resposta no meio.
+            let next_chunk = if received {
+                stream.next().await
+            } else {
+                match tokio::time::timeout_at(first_token_deadline, stream.next()).await {
+                    Ok(chunk) => chunk,
+                    Err(_) => {
+                        return Err((
+                            "A IA demorou demais para começar a responder.".to_string(),
+                            false,
+                        ));
+                    }
+                }
+            };
+            let Some(chunk_res) = next_chunk else { break };
             let bytes = chunk_res.map_err(|e| {
                 (format!("A conexão com a IA caiu durante a resposta: {}", e), received)
             })?;

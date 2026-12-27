@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -143,6 +143,134 @@ const markdownComponents = {
   },
 };
 
+
+interface MessageBubbleProps {
+  msg: Message;
+  index: number;
+  isLast: boolean;
+  isStreaming: boolean;
+  copied: boolean;
+  speaking: boolean;
+  onCopy: (text: string, index: number) => void;
+  onReadAloud: (text: string, index: number) => void;
+  onRegenerateLast?: () => void;
+}
+
+/**
+ * Bolha memoizada: durante o streaming só a resposta em andamento
+ * re-renderiza; o histórico não reparseia markdown a cada token.
+ */
+const MessageBubble = memo(function MessageBubble({
+  msg,
+  index,
+  isLast,
+  isStreaming,
+  copied,
+  speaking,
+  onCopy,
+  onReadAloud,
+  onRegenerateLast,
+}: MessageBubbleProps) {
+  const isUser = msg.role === 'user';
+  let attachments: AttachmentInfo[] = [];
+  if (msg.attachments) {
+    try {
+      attachments = JSON.parse(msg.attachments);
+    } catch {
+      // ignore
+    }
+  }
+  return (
+    <div className={`flex gap-3 sm:gap-4 ${isUser ? 'justify-end' : 'justify-start'}`}>
+      {!isUser && (
+        <div className="w-9 h-9 rounded-full overflow-hidden border border-white/15 flex-shrink-0 mt-0.5 bg-slate-900">
+          <img
+            src={ELLA_AVATAR}
+            alt="Ella Ribeiro"
+            className="block w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.src = '/ella-avatar.png';
+            }}
+          />
+        </div>
+      )}
+      <div
+        className={`max-w-[85%] rounded-2xl p-4 sm:p-5 text-sm leading-relaxed ${
+          isUser
+            ? 'bg-[#1e232d] text-white shadow-sm border border-white/[0.08]'
+            : 'bg-transparent text-slate-100 pl-0 sm:pl-1'
+        }`}
+      >
+        {!isUser && (
+          <div className="flex items-center gap-2 mb-2 text-xs text-slate-300 font-medium tracking-tight">
+            <span>Ella Ribeiro</span>
+          </div>
+        )}
+        {attachments.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {attachments.map((att, i) => (
+              <div
+                key={i}
+                className="inline-flex items-center gap-1.5 text-[11px] bg-[#141b2c] border border-white/10 px-2.5 py-1 rounded-xl"
+              >
+                <Paperclip className="w-3 h-3 text-brand-300" />
+                <span className="font-mono">{att.filename}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="ella-markdown max-w-none break-words">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+            {msg.content}
+          </ReactMarkdown>
+        </div>
+        {!isUser && (
+          <div className="flex items-center gap-1 mt-3 pt-2 text-slate-500">
+            <button
+              onClick={() => onCopy(msg.content, index)}
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+              title="Copiar resposta"
+            >
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+            </button>
+            <button
+              onClick={() => onReadAloud(msg.content, index)}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                speaking
+                  ? 'text-brand-400 bg-brand-500/20 animate-pulse'
+                  : 'hover:text-slate-200 hover:bg-slate-800'
+              }`}
+              title={speaking ? 'Parar leitura em voz alta' : 'Ler em voz alta'}
+              aria-label={speaking ? 'Parar áudio' : 'Ouvir resposta'}
+            >
+              {speaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+            {onRegenerateLast && isLast && (
+              <button
+                onClick={onRegenerateLast}
+                disabled={isStreaming}
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                title="Regenerar resposta"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {isUser && (
+        <div className="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-slate-300">
+          <User className="w-4 h-4" />
+        </div>
+      )}
+    </div>
+  );
+});
+
 interface ChatAreaProps {
   messages: Message[];
   streamingToken: string;
@@ -188,15 +316,28 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     };
   }, []);
 
+  const scrollRafRef = useRef<number | null>(null);
   useEffect(() => {
     // Só acompanha o fim se a pessoa já estava lá (ou acabou de enviar);
     // reler o histórico durante o streaming não é interrompido.
+    // rAF coalesce os flushes de token: um scroll por frame, sem layout thrash.
     const last = messages[messages.length - 1];
-    if (scrollRef.current && (stickToBottomRef.current || last?.role === 'user')) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-      stickToBottomRef.current = true;
-    }
+    if (!scrollRef.current || !(stickToBottomRef.current || last?.role === 'user')) return;
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = scrollRef.current;
+      if (el && stickToBottomRef.current) {
+        el.scrollTop = el.scrollHeight;
+      }
+    });
   }, [messages, streamingToken]);
+  useEffect(
+    () => () => {
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+    },
+    [],
+  );
 
   const handleScroll = () => {
     if (!scrollRef.current) return;
@@ -216,17 +357,19 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     }
   };
 
-  const handleCopy = (text: string, index: number) => {
+  const handleCopy = useCallback((text: string, index: number) => {
     navigator.clipboard.writeText(text);
     setCopiedIndex(index);
     setTimeout(() => setCopiedIndex(null), 2000);
-  };
+  }, []);
 
   const stopSpeakRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopSpeakRef.current?.(), []);
 
-  const handleReadAloud = (text: string, index: number) => {
-    const wasSame = speakingIndex === index;
+  const speakingIndexRef = useRef<number | null>(null);
+  speakingIndexRef.current = speakingIndex;
+  const handleReadAloud = useCallback((text: string, index: number) => {
+    const wasSame = speakingIndexRef.current === index;
     stopSpeakRef.current?.();
     stopSpeakRef.current = null;
     if (wasSame) { setSpeakingIndex(null); return; }
@@ -235,7 +378,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       onEnd: () => setSpeakingIndex((i) => (i === index ? null : i)),
       onError: (e) => { setSpeakingIndex(null); setVoiceError(e.message); },
     });
-  };
+  }, []);
 
   const handleExportMarkdown = () => {
     if (messages.length === 0) return;
@@ -427,134 +570,20 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           </div>
         ) : (
           <div className="max-w-3xl mx-auto space-y-6">
-            {messages.map((msg, index) => {
-              const isUser = msg.role === 'user';
-              let attachments: AttachmentInfo[] = [];
-              if (msg.attachments) {
-                try {
-                  attachments = JSON.parse(msg.attachments);
-                } catch {
-                  // ignore
-                }
-              }
-
-              return (
-                <div
-                  key={msg.id || index}
-                  className={`flex gap-3 sm:gap-4 ${isUser ? 'justify-end' : 'justify-start'}`}
-                >
-                  {!isUser && (
-                    <div className="w-9 h-9 rounded-full overflow-hidden border border-white/15 flex-shrink-0 mt-0.5 bg-slate-900">
-                      <img
-                        src={ELLA_AVATAR}
-                        alt="Ella Ribeiro"
-                        className="block w-full h-full object-cover"
-                        onError={(e) => {
-                          e.currentTarget.src = '/ella-avatar.png';
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  <div
-                    className={`max-w-[85%] rounded-2xl p-4 sm:p-5 text-sm leading-relaxed ${
-                      isUser
-                        ? 'bg-[#1e232d] text-white shadow-sm border border-white/[0.08]'
-                        : 'bg-transparent text-slate-100 pl-0 sm:pl-1'
-                    }`}
-                  >
-                    {!isUser && (
-                      <div className="flex items-center gap-2 mb-2 text-xs text-slate-300 font-medium tracking-tight">
-                        <span>Ella Ribeiro</span>
-                      </div>
-                    )}
-
-                    {/* Anexos */}
-                    {attachments.length > 0 && (
-                      <div className="mb-3 flex flex-wrap gap-1.5">
-                        {attachments.map((att, i) => (
-                          <div
-                            key={i}
-                            className="inline-flex items-center gap-1.5 text-[11px] bg-[#141b2c] border border-white/10 px-2.5 py-1 rounded-xl"
-                          >
-                            <Paperclip className="w-3 h-3 text-brand-300" />
-                            <span className="font-mono">{att.filename}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="ella-markdown max-w-none break-words">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={markdownComponents}
-                      >
-                        {msg.content}
-                      </ReactMarkdown>
-                    </div>
-
-                    {/* Barra de Ações Rápidas Abaixo da Mensagem (Igual ao ChatGPT) */}
-                    {!isUser && (
-                      <div className="flex items-center gap-1 mt-3 pt-2 text-slate-500">
-                        <button
-                          onClick={() => handleCopy(msg.content, index)}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
-                          title="Copiar resposta"
-                        >
-                          {copiedIndex === index ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-
-                        <button
-                          onClick={() => handleReadAloud(msg.content, index)}
-                          className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                            speakingIndex === index
-                              ? 'text-brand-400 bg-brand-500/20 animate-pulse'
-                              : 'hover:text-slate-200 hover:bg-slate-800'
-                          }`}
-                          title={
-                            speakingIndex === index
-                              ? 'Parar leitura em voz alta'
-                              : 'Ler em voz alta'
-                          }
-                          aria-label={
-                            speakingIndex === index
-                              ? 'Parar áudio'
-                              : 'Ouvir resposta'
-                          }
-                        >
-                          {speakingIndex === index ? (
-                            <VolumeX className="w-3.5 h-3.5" />
-                          ) : (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-
-                        {onRegenerateLast && index === messages.length - 1 && (
-                          <button
-                            onClick={onRegenerateLast}
-                            disabled={isStreaming}
-                            className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
-                            title="Regenerar resposta"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {isUser && (
-                    <div className="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-slate-300">
-                      <User className="w-4 h-4" />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            {messages.map((msg, index) => (
+              <MessageBubble
+                key={msg.id || index}
+                msg={msg}
+                index={index}
+                isLast={index === messages.length - 1}
+                isStreaming={isStreaming}
+                copied={copiedIndex === index}
+                speaking={speakingIndex === index}
+                onCopy={handleCopy}
+                onReadAloud={handleReadAloud}
+                onRegenerateLast={onRegenerateLast}
+              />
+            ))}
 
             {/* Resposta em Streaming Ativo */}
             {isStreaming && (

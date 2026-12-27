@@ -542,6 +542,24 @@ impl Database {
         .await
     }
 
+    /// Últimas N mensagens em ordem cronológica (contexto do chat usa 40):
+    /// evita carregar a conversa inteira a cada turno.
+    pub async fn list_recent_messages(
+        &self,
+        conversation_id: &str,
+        limit: i64,
+    ) -> Result<Vec<Message>, sqlx::Error> {
+        let mut rows = sqlx::query_as::<_, Message>(
+            "SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2",
+        )
+        .bind(conversation_id)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.reverse();
+        Ok(rows)
+    }
+
     pub async fn add_message(
         &self,
         conversation_id: &str,

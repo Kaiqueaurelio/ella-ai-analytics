@@ -175,7 +175,7 @@ export const Landing: React.FC<LandingProps> = ({ onAsk, onLogin, onOpenLegal, l
           <img
             src="/ella-terno.webp"
             alt="Ella Ribeiro, assistente de IA da Decode Analytics"
-            className="ella-aura mx-auto h-72 w-52 rounded-[2rem] border-2 border-brand-400/50 object-cover object-top shadow-2xl sm:h-96 sm:w-64"
+            className="mx-auto h-72 w-52 rounded-[2rem] border-2 border-brand-400/50 object-cover object-top shadow-2xl sm:h-96 sm:w-64"
           />
           <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.25em] text-brand-300">
             Assistente de IA da Decode Analytics

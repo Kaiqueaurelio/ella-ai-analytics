@@ -13,7 +13,7 @@ import {
   type EllaModeId,
 } from './services/modes';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
-import { api, DEFAULT_MODELS, DEFAULT_SETTINGS } from './services/api';
+import { api, warmUpServer, DEFAULT_MODELS, DEFAULT_SETTINGS } from './services/api';
 import { setVoice, ELLA_VOICES, type EllaVoice } from './services/voice';
 import { ELLA_AVATAR } from './assets/ellaAvatar';
 import {
@@ -59,6 +59,10 @@ export const App: React.FC = () => {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [accountLoading, setAccountLoading] = useState(true);
+  // Quem já tem sessão salva aguarda a restauração; visitante vê a landing já.
+  const [hasSavedSession] = useState(() => {
+    try { return !!localStorage.getItem('ella_token'); } catch { return false; }
+  });
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [searchQuery, setSearchQuery] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
@@ -86,6 +90,16 @@ export const App: React.FC = () => {
   const [legalInitialTab, setLegalInitialTab] = useState<LegalTab>('privacy');
 
   const stopStreamRef = useRef<(() => void) | null>(null);
+  // Tokens acumulados fora do estado: flush em lote (~50ms) evita
+  // re-renderizar a conversa inteira a cada token no iPhone.
+  const streamBufferRef = useRef('');
+  const streamFlushTimerRef = useRef<number | null>(null);
+  const cancelStreamFlush = useCallback(() => {
+    if (streamFlushTimerRef.current !== null) {
+      window.clearTimeout(streamFlushTimerRef.current);
+      streamFlushTimerRef.current = null;
+    }
+  }, []);
   const lastTurnRef = useRef<LastTurn | null>(null);
 
   const handleOpenLegal = (tab?: LegalTab) => {
@@ -116,7 +130,10 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Sessão restaurada do servidor; servidor gratuito pode estar acordando.
+  // Acorda o servidor gratuito enquanto a pessoa lê a landing.
+  useEffect(() => { warmUpServer(); }, []);
+
+  // Sessão restaurada do servidor, em segundo plano, sem bloquear a landing.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -258,7 +275,8 @@ export const App: React.FC = () => {
       }
       setIsStreaming(true);
       setStreamingToken('');
-      let accumulated = '';
+      streamBufferRef.current = '';
+      cancelStreamFlush();
 
       stopStreamRef.current = api.sendMessageStream(
         {
@@ -273,10 +291,16 @@ export const App: React.FC = () => {
           client_turn_id: clientTurnId,
         },
         (token) => {
-          accumulated += token;
-          setStreamingToken(accumulated);
+          streamBufferRef.current += token;
+          if (streamFlushTimerRef.current === null) {
+            streamFlushTimerRef.current = window.setTimeout(() => {
+              streamFlushTimerRef.current = null;
+              setStreamingToken(streamBufferRef.current);
+            }, 50);
+          }
         },
         (error, convId) => {
+          cancelStreamFlush();
           setIsStreaming(false);
           setStreamingToken('');
           setChatError(error);
@@ -292,6 +316,7 @@ export const App: React.FC = () => {
           }
         },
         (finalConvId) => {
+          cancelStreamFlush();
           lastTurnRef.current = null;
           setIsStreaming(false);
           setStreamingToken('');
@@ -302,20 +327,22 @@ export const App: React.FC = () => {
         },
       );
     },
-    [currentUser, isStreaming, activeConversationId, selectedMode, models, activeProjectId],
+    [currentUser, isStreaming, activeConversationId, selectedMode, models, activeProjectId, cancelStreamFlush],
   );
 
   const handleStopStreaming = () => {
     stopStreamRef.current?.();
+    cancelStreamFlush();
+    const partial = streamBufferRef.current || streamingToken;
     setIsStreaming(false);
-    if (streamingToken) {
+    if (partial) {
       setMessages((prev) => [
         ...prev,
         {
           id: `partial-${Date.now()}`,
           conversation_id: activeConversationId || '',
           role: 'assistant',
-          content: streamingToken,
+          content: partial,
           created_at: new Date().toISOString(),
         },
       ]);
@@ -323,7 +350,7 @@ export const App: React.FC = () => {
     setStreamingToken('');
   };
 
-  const handleRegenerateLast = () => {
+  const handleRegenerateLast = useCallback(() => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user');
     if (!lastUser || isStreaming) return;
     let atts: AttachmentInfo[] = [];
@@ -333,7 +360,7 @@ export const App: React.FC = () => {
       } catch {}
     }
     handleSendMessage(lastUser.content, atts, true);
-  };
+  }, [messages, isStreaming, handleSendMessage]);
 
   const handleRetry = () => {
     const last = lastTurnRef.current;
@@ -401,7 +428,7 @@ export const App: React.FC = () => {
 
   const activeProject = projects.find((p) => p.id === activeProjectId);
 
-  if (accountLoading) {
+  if (accountLoading && hasSavedSession) {
     return (
       <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-[#0d0f12] text-slate-200">
         <img src={ELLA_AVATAR} alt="Ella Ribeiro" className="h-20 w-20 rounded-full object-cover border border-white/15" />

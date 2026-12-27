@@ -49,6 +49,8 @@ fn cors_layer() -> CorsLayer {
         .allow_origin(origins)
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE, Method::OPTIONS])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT])
+        // Preflight em cache por 24h: menos OPTIONS antes de cada chamada.
+        .max_age(std::time::Duration::from_secs(86400))
 }
 
 #[tokio::main]

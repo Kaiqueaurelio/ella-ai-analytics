@@ -1,7 +1,7 @@
 use super::provider::ChatMessage;
 use crate::db::Database;
 use crate::identity::build_system_prompt_with_context;
-use crate::models::{AppSettings, AttachmentInfo, ModelInfo, DEFAULT_MODEL, FAST_MODEL};
+use crate::models::{AppSettings, AttachmentInfo, ModelInfo, Project, DEFAULT_MODEL, FAST_MODEL};
 
 pub struct AiOrchestrator {
     db: Database,
@@ -67,7 +67,8 @@ impl AiOrchestrator {
         history: &[crate::models::Message],
         user_content: &str,
         attachments: Option<&[AttachmentInfo]>,
-        project_id: Option<&str>,
+        // Projeto já validado/buscado pelo chamador: sem segunda consulta.
+        project: Option<&Project>,
     ) -> Result<Vec<ChatMessage>, sqlx::Error> {
         let memory_texts: Vec<String> = if settings.memory_enabled {
             self.db
@@ -81,15 +82,12 @@ impl AiOrchestrator {
             Vec::new()
         };
 
-        let mut active_project_context = None;
-        if let Some(pid) = project_id {
-            if let Some(proj) = self.db.get_project(user_id, pid).await? {
-                active_project_context = Some(format!(
-                    "Nome: {}\nObjetivo: {}\nTecnologias: {}\nEstado atual: {}",
-                    proj.name, proj.description, proj.tech_stack, proj.state
-                ));
-            }
-        }
+        let active_project_context = project.map(|proj| {
+            format!(
+                "Nome: {}\nObjetivo: {}\nTecnologias: {}\nEstado atual: {}",
+                proj.name, proj.description, proj.tech_stack, proj.state
+            )
+        });
 
         let system_prompt = build_system_prompt_with_context(
             &memory_texts,
